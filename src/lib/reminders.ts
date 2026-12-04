@@ -1,9 +1,12 @@
 import * as Notifications from 'expo-notifications';
+import Constants, { AppOwnership } from 'expo-constants';
 import { Platform } from 'react-native';
 import { FocusSession, Preferences, Task } from '../types/domain';
 
 const REMINDER_CHANNEL = 'cadence-reminders';
 const REMINDER_MARKER = 'cadenceReminder';
+const USES_CUSTOM_ANDROID_CHANNEL =
+  Platform.OS === 'android' && Constants.appOwnership !== AppOwnership.Expo;
 
 export type ReminderPermission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 
@@ -29,7 +32,7 @@ export function configureReminderNotifications(): void {
 }
 
 async function ensureAndroidChannel(): Promise<void> {
-  if (Platform.OS !== 'android') return;
+  if (!USES_CUSTOM_ANDROID_CHANNEL) return;
   await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
     name: 'Cadence reminders',
     importance: Notifications.AndroidImportance.DEFAULT,
@@ -147,7 +150,7 @@ async function reconcileReminderScheduleNow(
     const trigger: Notifications.DateTriggerInput = {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
       date,
-      ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
+      ...(USES_CUSTOM_ANDROID_CHANNEL ? { channelId: REMINDER_CHANNEL } : {}),
     };
     await Notifications.scheduleNotificationAsync({
       content: {
