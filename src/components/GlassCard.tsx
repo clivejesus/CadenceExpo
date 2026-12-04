@@ -1,6 +1,7 @@
 import { PropsWithChildren } from 'react';
 import { StyleProp, View, ViewStyle } from 'react-native';
-import { colors, radii, surfaces } from '../theme';
+import { colors, radii } from '../theme';
+import { GlassSurface } from './GlassSurface';
 
 interface GlassCardProps extends PropsWithChildren {
   style?: StyleProp<ViewStyle>;
@@ -9,23 +10,9 @@ interface GlassCardProps extends PropsWithChildren {
 
 export function GlassCard({ children, style, padding = 18 }: GlassCardProps) {
   return (
-    <View
-      style={[
-        {
-          padding,
-          borderRadius: radii.panel,
-          ...surfaces.card,
-          shadowColor: '#000',
-          shadowOpacity: 0.28,
-          shadowRadius: 20,
-          shadowOffset: { width: 0, height: 10 },
-          elevation: 4,
-        },
-        style,
-      ]}
-    >
+    <GlassSurface style={[{ padding, borderRadius: radii.panel }, style]}>
       {children}
-    </View>
+    </GlassSurface>
   );
 }
 

@@ -1,7 +1,6 @@
 import { PropsWithChildren } from 'react';
 import { ScrollView, StyleProp, View, ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../theme';
 
 interface PageProps extends PropsWithChildren {
   contentStyle?: StyleProp<ViewStyle>;
@@ -9,7 +8,7 @@ interface PageProps extends PropsWithChildren {
 
 export function Page({ children, contentStyle }: PageProps) {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.ink[950] }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: 'transparent' }} edges={['top']}>
       <ScrollView
         contentContainerStyle={[{ flexGrow: 1, paddingHorizontal: 20, paddingTop: 24, paddingBottom: 124 }, contentStyle]}
         showsVerticalScrollIndicator={false}

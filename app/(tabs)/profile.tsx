@@ -5,6 +5,7 @@ import Bell from 'lucide-react-native/icons/bell';
 import BookOpen from 'lucide-react-native/icons/book-open';
 import CalendarClock from 'lucide-react-native/icons/calendar-clock';
 import Check from 'lucide-react-native/icons/check';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Coffee from 'lucide-react-native/icons/coffee';
 import Crown from 'lucide-react-native/icons/crown';
@@ -35,8 +36,54 @@ import {
   webPushConfigured,
 } from '../../src/lib/webPush';
 import { colors, fonts, radii, surfaces } from '../../src/theme';
+import { getFocusLevel } from '../../src/lib/gamification';
 
 type AuthMode = 'signin' | 'signup';
+
+function localDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getBadgeProgress(sessions: { type: string; completed: boolean; date: string; durationMinutes: number }[], dailyGoal: number) {
+  const focused = sessions.filter((session) => session.type === 'focus' && session.completed);
+  const totalMinutes = focused.reduce((sum, session) => sum + session.durationMinutes, 0);
+  const activeDays = [...new Set(focused.map((session) => session.date))].sort();
+  let longestStreak = 0;
+  let streak = 0;
+  let previous: number | null = null;
+  for (const day of activeDays) {
+    const [year, month, date] = day.split('-').map(Number);
+    const current = Date.UTC(year, month - 1, date);
+    streak = previous !== null && current - previous === 86400000 ? streak + 1 : 1;
+    longestStreak = Math.max(longestStreak, streak);
+    previous = current;
+  }
+  let weeklyGoalDays = 0;
+  const now = new Date();
+  for (let offset = 0; offset < 7; offset += 1) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+    const key = localDateKey(day);
+    const minutes = focused.filter((session) => session.date === key).reduce((sum, session) => sum + session.durationMinutes, 0);
+    if (dailyGoal > 0 && minutes >= dailyGoal) weeklyGoalDays += 1;
+  }
+  const todayMinutes = focused.filter((session) => session.date === localDateKey(now)).reduce((sum, session) => sum + session.durationMinutes, 0);
+  const values = [
+    { name: 'First Step', value: focused.length, target: 1 },
+    { name: 'Warming Up', value: longestStreak, target: 3 },
+    { name: 'Week Warrior', value: longestStreak, target: 7 },
+    { name: 'Unbreakable', value: longestStreak, target: 30 },
+    { name: 'Ten Hours', value: totalMinutes, target: 600 },
+    { name: 'Deep Diver', value: totalMinutes, target: 3000 },
+    { name: 'Half Century', value: focused.length, target: 50 },
+    { name: 'Goal Crusher', value: weeklyGoalDays, target: 7 },
+    { name: 'Marathon', value: focused.some((session) => session.durationMinutes >= 90) ? 1 : 0, target: 1 },
+    { name: 'On Target', value: todayMinutes >= dailyGoal ? 1 : 0, target: 1 },
+  ];
+  return values.map((badge) => ({ ...badge, earned: badge.value >= badge.target }));
+}
 
 function OptionRow({ title, options, value, suffix, onSelect }: {
   title: string;
@@ -112,6 +159,7 @@ export default function ProfileScreen() {
   const { isPro } = useSubscription();
   const [showProfile, setShowProfile] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const [showBadges, setShowBadges] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('signin');
   const [name, setName] = useState(profile.name);
   const [school, setSchool] = useState(profile.school);
@@ -128,6 +176,10 @@ export default function ProfileScreen() {
     .filter((session) => session.type === 'focus' && session.completed)
     .reduce((sum, session) => sum + session.durationMinutes, 0);
   const completedSessions = sessions.filter((session) => session.type === 'focus' && session.completed).length;
+  const level = getFocusLevel(sessions);
+  const badges = getBadgeProgress(sessions, preferences.dailyGoalMinutes);
+  const earnedBadges = badges.filter((badge) => badge.earned).length;
+  const xpToNextLevel = Math.max(0, level.xpForNextLevel - level.xpIntoLevel);
 
   const refreshNotificationPermission = useCallback(async () => {
     try {
@@ -391,6 +443,54 @@ export default function ProfileScreen() {
           <Text style={{ color: colors.neutral[600] }}>·</Text>
           <Text style={{ color: colors.neutral[400], fontFamily: fonts.numeric, fontSize: 10 }}>{completedSessions} sessions</Text>
         </View>
+      </GlassCard>
+
+      <GlassCard padding={0} style={{ marginTop: 16, overflow: 'hidden' }}>
+        <View style={{ padding: 18 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <View>
+              <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 9, fontWeight: '700', letterSpacing: 2 }}>FOCUS LEVEL</Text>
+              <View style={{ marginTop: 7, flexDirection: 'row', alignItems: 'baseline', gap: 9 }}>
+                <Text style={{ color: colors.white, fontFamily: fonts.numeric, fontSize: 40, lineHeight: 44 }}>{String(level.level).padStart(2, '0')}</Text>
+                <Text style={{ color: colors.neutral[300], fontFamily: fonts.display, fontSize: 19 }}>{level.title}</Text>
+              </View>
+            </View>
+            <View style={{ maxWidth: '44%', alignItems: 'flex-end', marginTop: 2 }}>
+              <Text style={{ color: colors.neutral[600], fontFamily: fonts.sans, fontSize: 8, fontWeight: '700', letterSpacing: 1.4 }}>
+                {level.level < 99 ? `NEXT · ${String(level.level + 1).padStart(2, '0')}` : 'HIGHEST LEVEL'}
+              </Text>
+              {level.level < 99 && <Text style={{ marginTop: 5, color: colors.neutral[300], fontFamily: fonts.display, fontSize: 13 }}>Keep your rhythm</Text>}
+            </View>
+          </View>
+          <View style={{ height: 7, marginTop: 18, overflow: 'hidden', borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.07)' }}>
+            <View style={{ width: `${Math.round(level.progress * 100)}%`, height: '100%', borderRadius: 4, backgroundColor: colors.ember[400] }} />
+          </View>
+          <View style={{ marginTop: 8, flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+            <Text style={{ color: colors.neutral[300], fontFamily: fonts.numeric, fontSize: 10 }}>{level.xpIntoLevel} / {level.xpForNextLevel} XP</Text>
+            <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 9 }}>{level.level < 99 ? `${xpToNextLevel} XP to next level` : 'All levels complete'}</Text>
+          </View>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showBadges }}
+          onPress={() => setShowBadges((expanded) => !expanded)}
+          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)', paddingHorizontal: 18 }}
+        >
+          <Text style={{ color: colors.neutral[400], fontFamily: fonts.sans, fontSize: 11 }}>
+            Badges <Text style={{ color: colors.neutral[600] }}>{earnedBadges} / {badges.length} earned</Text>
+          </Text>
+          <ChevronDown color={colors.neutral[500]} size={15} style={{ transform: [{ rotate: showBadges ? '180deg' : '0deg' }] }} />
+        </Pressable>
+        {showBadges && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)', padding: 13 }}>
+            {badges.map((badge) => (
+              <View key={badge.name} style={{ minWidth: '46%', flexGrow: 1, borderRadius: 12, borderWidth: 1, borderColor: badge.earned ? 'rgba(251,146,60,0.24)' : 'rgba(255,255,255,0.06)', backgroundColor: badge.earned ? 'rgba(245,158,11,0.08)' : 'rgba(255,255,255,0.025)', paddingHorizontal: 10, paddingVertical: 9 }}>
+                <Text style={{ color: badge.earned ? colors.ember[300] : colors.neutral[400], fontFamily: fonts.sans, fontSize: 10, fontWeight: '600' }}>{badge.name}</Text>
+                <Text style={{ marginTop: 3, color: colors.neutral[600], fontFamily: fonts.numeric, fontSize: 9 }}>{Math.min(badge.value, badge.target)} / {badge.target}</Text>
+              </View>
+            ))}
+          </View>
+        )}
       </GlassCard>
 
       {!FREE_LAUNCH && (

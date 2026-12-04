@@ -3,15 +3,54 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import Check from 'lucide-react-native/icons/check';
+import ChevronDown from 'lucide-react-native/icons/chevron-down';
+import Minus from 'lucide-react-native/icons/minus';
+import Pencil from 'lucide-react-native/icons/pencil';
 import Play from 'lucide-react-native/icons/play';
 import Plus from 'lucide-react-native/icons/plus';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import X from 'lucide-react-native/icons/x';
 import { Page } from '../../src/components/Page';
-import { GlassCard } from '../../src/components/GlassCard';
 import { useAppData } from '../../src/contexts/AppDataContext';
 import { colors, fonts, radii, surfaces } from '../../src/theme';
 import { Task } from '../../src/types/domain';
+
+function TaskRow({ task, onToggle, onStart, onEdit }: {
+  task: Task;
+  onToggle: () => void;
+  onStart: () => void;
+  onEdit: () => void;
+}) {
+  return (
+    <View style={{ minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.06)', paddingVertical: 9 }}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: task.completed }}
+        accessibilityLabel={task.completed ? 'Mark incomplete' : `Mark ${task.title} complete`}
+        onPress={onToggle}
+        style={{ width: 21, height: 21, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: task.completed ? colors.ember[400] : 'rgba(255,255,255,0.25)', backgroundColor: task.completed ? colors.ember[400] : 'transparent' }}
+      >
+        {task.completed && <Check color={colors.ink[950]} size={13} />}
+      </Pressable>
+      <View style={{ minWidth: 0, flex: 1 }}>
+        <Text numberOfLines={1} style={{ color: task.completed ? colors.neutral[500] : colors.white, fontFamily: fonts.sans, fontSize: 13, fontWeight: '500', textDecorationLine: task.completed ? 'line-through' : 'none' }}>
+          {task.title}
+        </Text>
+        <Text numberOfLines={1} style={{ marginTop: 4, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10 }}>
+          {task.subject} · {task.completedPomodoros}/{task.estimatedPomodoros} sessions
+        </Text>
+      </View>
+      {!task.completed && (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Start focus session for ${task.title}`} onPress={onStart} hitSlop={7} style={{ width: 32, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+          <Play color={colors.neutral[500]} size={14} />
+        </Pressable>
+      )}
+      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`} onPress={onEdit} hitSlop={7} style={{ width: 30, height: 34, alignItems: 'center', justifyContent: 'center' }}>
+        <Pencil color={colors.neutral[500]} size={13} />
+      </Pressable>
+    </View>
+  );
+}
 
 function taskGroup(task: Task): 'Overdue' | 'Today' | 'Tomorrow' | 'Later' {
   if (!task.dueDate) return 'Later';
@@ -25,10 +64,13 @@ function taskGroup(task: Task): 'Overdue' | 'Today' | 'Tomorrow' | 'Later' {
 
 export default function PlannerScreen() {
   const router = useRouter();
-  const { tasks, preferences, addTask, toggleTask, clearCompletedTasks, setActiveTaskId } = useAppData();
+  const { tasks, preferences, addTask, updateTask, toggleTask, clearCompletedTasks, setActiveTaskId } = useAppData();
   const [showAdd, setShowAdd] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
+  const [estimatedPomodoros, setEstimatedPomodoros] = useState(2);
   const [dueDate, setDueDate] = useState(format(new Date(), 'yyyy-MM-dd'));
 
   const groups = useMemo(() => {
@@ -61,16 +103,43 @@ export default function PlannerScreen() {
       Alert.alert('Check the due date', 'Enter a valid date in YYYY-MM-DD format.');
       return;
     }
-    addTask({
+    const values = {
       title: safeTitle,
       subject: subject.trim() || 'General',
-      estimatedPomodoros: 1,
+      estimatedPomodoros,
       dueDate,
-    });
+    };
+    if (editingTask) updateTask(editingTask.id, values);
+    else addTask(values);
+    setEditingTask(null);
     setTitle('');
     setSubject('');
+    setEstimatedPomodoros(2);
     setDueDate(format(new Date(), 'yyyy-MM-dd'));
     setShowAdd(false);
+  };
+
+  const openAddTask = () => {
+    setEditingTask(null);
+    setTitle('');
+    setSubject('');
+    setEstimatedPomodoros(2);
+    setDueDate(format(new Date(), 'yyyy-MM-dd'));
+    setShowAdd(true);
+  };
+
+  const openEditTask = (task: Task) => {
+    setEditingTask(task);
+    setTitle(task.title);
+    setSubject(task.subject);
+    setEstimatedPomodoros(task.estimatedPomodoros);
+    setDueDate(task.dueDate);
+    setShowAdd(true);
+  };
+
+  const closeTaskEditor = () => {
+    setShowAdd(false);
+    setEditingTask(null);
   };
 
   const askClearCompleted = () => {
@@ -96,10 +165,10 @@ export default function PlannerScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Add task"
-          onPress={() => setShowAdd(true)}
-          style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ember[500] }}
+          onPress={openAddTask}
+          style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.04)' }}
         >
-          <Plus color={colors.ink[950]} size={21} />
+          <Plus color={colors.white} size={21} />
         </Pressable>
       </View>
 
@@ -120,103 +189,63 @@ export default function PlannerScreen() {
         </View>
       </View>
 
-      <View style={{ marginTop: 25, gap: 22 }}>
+      <View style={{ marginTop: 25 }}>
         {groups.length === 0 ? (
-          <GlassCard padding={20}>
-            <Text style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 15, fontWeight: '600' }}>Nothing scheduled for today.</Text>
-            <Text style={{ marginTop: 5, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 12 }}>Add a task to plan your next focus session.</Text>
-          </GlassCard>
+          <Text style={{ borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.1)', borderRadius: 16, paddingHorizontal: 15, paddingVertical: 18, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 12 }}>
+            {plannedToday > 0 ? 'You’ve completed today’s planned tasks.' : 'Nothing scheduled for today.'}
+          </Text>
         ) : groups.map((group) => (
-          <View key={group.label}>
-            <Text style={{ marginBottom: 9, color: group.label === 'Overdue' ? colors.ember[300] : colors.neutral[500], fontFamily: fonts.sans, fontSize: 10, fontWeight: '700', letterSpacing: 1.8 }}>
-              {group.label.toUpperCase()}  ·  {group.tasks.length}
-            </Text>
-            <View style={{ gap: 8 }}>
-              {group.tasks.map((task) => (
-                <GlassCard key={task.id} padding={13}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-                    <Pressable
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: task.completed }}
-                      accessibilityLabel={`Complete ${task.title}`}
-                      onPress={() => toggleTask(task.id)}
-                      style={{
-                        width: 24,
-                        height: 24,
-                        borderRadius: 8,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderWidth: 1,
-                        borderColor: 'rgba(255,255,255,0.18)',
-                        backgroundColor: task.completed ? colors.ember[400] : 'transparent',
-                      }}
-                    >
-                      {task.completed && <Check color={colors.ink[950]} size={14} />}
-                    </Pressable>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={{ color: task.completed ? colors.neutral[500] : colors.white, fontFamily: fonts.sans, fontSize: 13, fontWeight: '600', textDecorationLine: task.completed ? 'line-through' : 'none' }}>
-                        {task.title}
-                      </Text>
-                      <Text style={{ marginTop: 4, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10 }}>
-                        {task.subject} · {task.completedPomodoros}/{task.estimatedPomodoros} sessions
-                      </Text>
-                    </View>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Focus on ${task.title}`}
-                      onPress={() => {
-                        setActiveTaskId(task.id);
-                        router.navigate('/(tabs)/focus');
-                      }}
-                      style={{ width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.06)' }}
-                    >
-                      <Play color={colors.ember[300]} size={14} fill={colors.ember[300]} />
-                    </Pressable>
-                  </View>
-                </GlassCard>
-              ))}
-            </View>
+          <View key={group.label} style={{ marginTop: group.label === 'Today' ? 0 : 20 }}>
+            {group.label !== 'Today' && (
+              <Text style={{ marginBottom: 3, color: group.label === 'Overdue' ? colors.ember[300] : colors.neutral[500], fontFamily: fonts.sans, fontSize: 10, fontWeight: '700', letterSpacing: 1.7 }}>
+                {group.label.toUpperCase()} <Text style={{ color: colors.neutral[600], fontWeight: '400' }}>{group.tasks.length}</Text>
+              </Text>
+            )}
+            {group.tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                onToggle={() => toggleTask(task.id)}
+                onStart={() => {
+                  setActiveTaskId(task.id);
+                  router.navigate('/(tabs)/focus');
+                }}
+                onEdit={() => openEditTask(task)}
+              />
+            ))}
           </View>
         ))}
       </View>
 
       {completedTasks.length > 0 && (
-        <View style={{ marginTop: 28 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10, fontWeight: '700', letterSpacing: 1.8 }}>
-              COMPLETED  ·  {completedTasks.length}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={askClearCompleted} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 6 }}>
+        <View style={{ marginTop: 24, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)', paddingTop: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: showCompleted }} onPress={() => setShowCompleted((shown) => !shown)} style={{ minHeight: 40, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10, fontWeight: '700', letterSpacing: 1.7 }}>
+                COMPLETED <Text style={{ color: colors.neutral[600], fontWeight: '400' }}>{completedTasks.length}</Text>
+              </Text>
+              <ChevronDown color={colors.neutral[500]} size={15} style={{ transform: [{ rotate: showCompleted ? '180deg' : '0deg' }] }} />
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={askClearCompleted} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 8, paddingHorizontal: 5 }}>
               <Trash2 color={colors.neutral[500]} size={13} />
               <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10 }}>Clear</Text>
             </Pressable>
           </View>
-          <View style={{ marginTop: 8, gap: 8 }}>
-            {completedTasks.map((task) => (
-              <Pressable key={task.id} onPress={() => toggleTask(task.id)}>
-                <GlassCard padding={13}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-                    <View style={{ width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ember[400] }}>
-                      <Check color={colors.ink[950]} size={14} />
-                    </View>
-                    <Text numberOfLines={1} style={{ flex: 1, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 13, textDecorationLine: 'line-through' }}>{task.title}</Text>
-                  </View>
-                </GlassCard>
-              </Pressable>
-            ))}
-          </View>
+          {showCompleted && completedTasks.map((task) => (
+            <TaskRow key={task.id} task={task} onToggle={() => toggleTask(task.id)} onStart={() => undefined} onEdit={() => openEditTask(task)} />
+          ))}
         </View>
       )}
 
-      <Modal visible={showAdd} transparent animationType="slide" onRequestClose={() => setShowAdd(false)}>
+      <Modal visible={showAdd} transparent animationType="slide" onRequestClose={closeTaskEditor}>
         <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.64)' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={{ padding: 22, paddingBottom: 34, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: colors.ink[900], borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <View>
                 <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 9, fontWeight: '700', letterSpacing: 2 }}>PLANNER</Text>
-                <Text style={{ marginTop: 4, color: colors.white, fontFamily: fonts.display, fontSize: 24 }}>Add a task</Text>
+                <Text style={{ marginTop: 4, color: colors.white, fontFamily: fonts.display, fontSize: 24 }}>{editingTask ? 'Edit task' : 'New task'}</Text>
               </View>
-              <Pressable accessibilityLabel="Close add task" onPress={() => setShowAdd(false)} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)' }}>
+              <Pressable accessibilityLabel="Close task editor" onPress={closeTaskEditor} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.06)' }}>
                 <X color={colors.neutral[300]} size={17} />
               </Pressable>
             </View>
@@ -236,6 +265,28 @@ export default function PlannerScreen() {
               onChangeText={setSubject}
               style={{ ...surfaces.inset, marginTop: 10, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, color: colors.white, fontFamily: fonts.sans, fontSize: 14 }}
             />
+            <View style={{ marginTop: 14 }}>
+              <Text style={{ marginBottom: 8, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 11 }}>Estimated sessions</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Pressable
+                  accessibilityLabel="Decrease estimated sessions"
+                  disabled={estimatedPomodoros <= Math.max(1, editingTask?.completedPomodoros ?? 1)}
+                  onPress={() => setEstimatedPomodoros((count) => Math.max(Math.max(1, editingTask?.completedPomodoros ?? 1), count - 1))}
+                  style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 13, ...surfaces.inset, opacity: estimatedPomodoros <= Math.max(1, editingTask?.completedPomodoros ?? 1) ? 0.45 : 1 }}
+                >
+                  <Minus color={colors.neutral[300]} size={15} />
+                </Pressable>
+                <Text style={{ flex: 1, color: colors.white, fontFamily: fonts.numeric, fontSize: 16, textAlign: 'center' }}>{estimatedPomodoros}</Text>
+                <Pressable
+                  accessibilityLabel="Increase estimated sessions"
+                  disabled={estimatedPomodoros >= 20}
+                  onPress={() => setEstimatedPomodoros((count) => Math.min(20, count + 1))}
+                  style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 13, ...surfaces.inset, opacity: estimatedPomodoros >= 20 ? 0.45 : 1 }}
+                >
+                  <Plus color={colors.neutral[300]} size={15} />
+                </Pressable>
+              </View>
+            </View>
             <TextInput
               accessibilityLabel="Due date in YYYY-MM-DD format"
               value={dueDate}
@@ -245,7 +296,7 @@ export default function PlannerScreen() {
               style={{ ...surfaces.inset, marginTop: 10, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, color: colors.white, fontFamily: fonts.numeric, fontSize: 13 }}
             />
             <Pressable onPress={saveTask} style={{ marginTop: 16, alignItems: 'center', borderRadius: radii.pill, backgroundColor: colors.ember[500], paddingVertical: 15 }}>
-              <Text style={{ color: colors.ink[950], fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' }}>Save task</Text>
+              <Text style={{ color: colors.ink[950], fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' }}>{editingTask ? 'Save changes' : 'Add Task'}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>

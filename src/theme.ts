@@ -45,8 +45,8 @@ export const radii = {
 
 export const surfaces = {
   card: {
-    backgroundColor: 'rgba(24, 28, 34, 0.88)',
-    borderColor: 'rgba(255,255,255,0.09)',
+    backgroundColor: 'rgba(20, 23, 28, 0.42)',
+    borderColor: 'rgba(255,255,255,0.11)',
     borderWidth: 1,
   } as const,
   inset: {

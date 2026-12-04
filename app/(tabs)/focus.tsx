@@ -3,14 +3,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Coffee from 'lucide-react-native/icons/coffee';
+import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import LockKeyhole from 'lucide-react-native/icons/lock-keyhole';
 import Pause from 'lucide-react-native/icons/pause';
 import Play from 'lucide-react-native/icons/play';
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
 import Square from 'lucide-react-native/icons/square';
+import Svg, { Circle } from 'react-native-svg';
 import { FocusSoundControl } from '../../src/components/FocusSoundControl';
+import { DurationDial } from '../../src/components/DurationDial';
 import { Page } from '../../src/components/Page';
 import { GlassCard } from '../../src/components/GlassCard';
+import { GlassSurface } from '../../src/components/GlassSurface';
 import { useAppData } from '../../src/contexts/AppDataContext';
 import { useSubscription } from '../../src/contexts/SubscriptionContext';
 import { ambientSounds } from '../../src/data/ambientSounds';
@@ -29,7 +33,7 @@ function formatClock(seconds: number): string {
 
 export default function FocusScreen() {
   const router = useRouter();
-  const { preferences, tasks, activeTaskId, logSession, setActiveTaskId } = useAppData();
+  const { preferences, tasks, activeTaskId, logSession, setActiveTaskId, updatePreferences } = useAppData();
   const { isPro } = useSubscription();
   const [phase, setPhase] = useState<Phase>('setup');
   const [durationMinutes, setDurationMinutes] = useState(preferences.defaultDuration);
@@ -217,165 +221,197 @@ export default function FocusScreen() {
     : formatClock(remaining);
 
   return (
-    <Page contentStyle={{ justifyContent: 'center', paddingTop: 32 }}>
-      <View style={{ marginBottom: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View>
-          <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2 }}>YOUR RHYTHM</Text>
-          <Text style={{ marginTop: 3, color: colors.white, fontFamily: fonts.display, fontSize: 32 }}>Focus</Text>
-        </View>
-        {activeTask && (
-          <Pressable onPress={() => setActiveTaskId(null)} style={{ maxWidth: 160, borderRadius: radii.pill, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,0.06)' }}>
-            <Text numberOfLines={1} style={{ color: colors.neutral[300], fontFamily: fonts.sans, fontSize: 11 }}>{activeTask.title}  ×</Text>
-          </Pressable>
-        )}
-      </View>
-
-      <GlassCard padding={26} style={{ alignItems: 'center', borderRadius: radii.card }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-          {phase === 'break' && <Coffee color={colors.ember[300]} size={14} />}
-          <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2 }}>
-            {phase === 'break' ? 'REST AND RESET' : 'DEEP WORK'}
-          </Text>
-        </View>
-
+    <Page contentStyle={{ alignItems: 'center', paddingTop: 32 }}>
+      <View style={{ width: '100%', maxWidth: 520 }}>
         {phase === 'setup' ? (
-          <View style={{ marginTop: 24, flexDirection: 'row', gap: 8 }}>
-            {[15, 25, 50, 90].map((minutes) => (
-              <Pressable
-                key={minutes}
-                accessibilityRole="button"
-                accessibilityState={{ selected: durationMinutes === minutes }}
-                onPress={() => {
-                  setDurationMinutes(minutes);
-                  if (resumeSeconds >= minutes * 60) persistResume(0);
-                }}
-                style={{
-                  borderRadius: radii.pill,
-                  borderWidth: 1,
-                  borderColor: durationMinutes === minutes ? colors.ember[400] : 'rgba(255,255,255,0.08)',
-                  backgroundColor: durationMinutes === minutes ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.025)',
-                  paddingHorizontal: 12,
-                  paddingVertical: 9,
-                }}
-              >
-                <Text style={{ color: durationMinutes === minutes ? colors.ember[300] : colors.neutral[400], fontFamily: fonts.numeric, fontSize: 12 }}>
-                  {minutes}m
-                </Text>
-              </Pressable>
-            ))}
+          <>
+            <Text style={{ color: colors.white, fontFamily: fonts.display, fontSize: 30 }}>Focus Session</Text>
+            <Text style={{ marginTop: 4, color: colors.neutral[400], fontFamily: fonts.sans, fontSize: 13 }}>
+              Set up your session, then dive in.
+            </Text>
+
+            {activeTask && (
+              <View style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: radii.panel, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(255,255,255,0.04)', paddingHorizontal: 15, paddingVertical: 12 }}>
+                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.ember[400] }} />
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 13 }}>{activeTask.title}</Text>
+                  <Text style={{ marginTop: 2, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 11 }}>{activeTask.subject}</Text>
+                </View>
+                <Pressable accessibilityLabel="Clear selected task" onPress={() => setActiveTaskId(null)} hitSlop={10}>
+                  <Text style={{ color: colors.neutral[500], fontSize: 18 }}>×</Text>
+                </Pressable>
+              </View>
+            )}
+
+            {resumeSeconds > 0 && (
+              <GlassCard padding={14} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+                <RotateCcw color={colors.ember[400]} size={17} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 12, fontWeight: '600' }}>Resume where you left off</Text>
+                  <Text style={{ marginTop: 3, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10 }}>{formatClock(resumeSeconds)} focused so far</Text>
+                </View>
+                <Pressable accessibilityLabel="Discard session progress" onPress={() => persistResume(0)} hitSlop={10}>
+                  <Text style={{ color: colors.neutral[500], fontSize: 18 }}>×</Text>
+                </Pressable>
+              </GlassCard>
+            )}
+
+            <View style={{ marginTop: 29, alignItems: 'center' }}>
+              <DurationDial value={durationMinutes} onChange={(minutes) => {
+                setDurationMinutes(minutes);
+                if (resumeSeconds >= minutes * 60) persistResume(0);
+              }} />
+              <Text style={{ marginTop: 11, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 11 }}>
+                Drag the ring to set your time
+              </Text>
+              <View style={{ marginTop: 15, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+                {[15, 25, 50, 90, 180].map((minutes) => {
+                  const selected = durationMinutes === minutes;
+                  return (
+                    <Pressable
+                      key={minutes}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => {
+                        setDurationMinutes(minutes);
+                        if (resumeSeconds >= minutes * 60) persistResume(0);
+                      }}
+                      style={{ borderRadius: radii.pill, borderWidth: 1, borderColor: selected ? colors.ember[400] : 'rgba(255,255,255,0.08)', backgroundColor: selected ? colors.ember[500] : 'rgba(255,255,255,0.045)', paddingHorizontal: 15, paddingVertical: 9 }}
+                    >
+                      <Text style={{ color: selected ? colors.ink[950] : colors.neutral[300], fontFamily: fonts.numeric, fontSize: 11, fontWeight: selected ? '700' : '400' }}>{minutes}m</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+
+            <Pressable onPress={startFocus} style={{ marginTop: 27, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 9, borderRadius: radii.pill, backgroundColor: colors.ember[500], paddingVertical: 15 }}>
+              <Play color={colors.ink[950]} size={16} fill={colors.ink[950]} />
+              <Text style={{ color: colors.ink[950], fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' }}>{resumeSeconds > 0 ? 'Resume Session' : 'Start Focusing'}</Text>
+            </Pressable>
+
+            <View style={{ marginTop: 18 }}>
+              <FocusSoundControl
+                mode="setup"
+                soundId={soundId}
+                soundPlaying={soundPlaying}
+                pro={isPro}
+                onChangeSound={changeSound}
+                onToggleSound={toggleSound}
+                onUpgrade={() => router.push('/paywall')}
+              />
+            </View>
+
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: preferences.blockDuringFocus }}
+              onPress={() => updatePreferences({ blockDuringFocus: !preferences.blockDuringFocus })}
+              style={{ position: 'relative', overflow: 'hidden', marginTop: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: radii.panel, paddingHorizontal: 15, paddingVertical: 13 }}
+            >
+              <GlassSurface pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radii.panel }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+                <ShieldCheck color={preferences.blockDuringFocus ? colors.ember[400] : colors.neutral[500]} size={18} />
+                <View>
+                  <Text style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 12, fontWeight: '600' }}>Stay off distractions</Text>
+                  <Text style={{ marginTop: 3, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10 }}>
+                    {preferences.blockDuringFocus ? 'Nudges you if you leave during focus' : 'No reminders if you switch away'}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ width: 40, height: 23, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 3, backgroundColor: preferences.blockDuringFocus ? colors.ember[500] : 'rgba(255,255,255,0.14)' }}>
+                <View style={{ width: 17, height: 17, alignSelf: preferences.blockDuringFocus ? 'flex-end' : 'flex-start', borderRadius: 9, backgroundColor: colors.white }} />
+              </View>
+            </Pressable>
+          </>
+        ) : phase === 'complete' ? (
+          <View style={{ alignItems: 'center', paddingTop: 75 }}>
+            <Text style={{ color: colors.ember[300], fontFamily: fonts.sans, fontSize: 11, letterSpacing: 2 }}>SESSION COMPLETE</Text>
+            <Text style={{ marginTop: 12, color: colors.white, fontFamily: fonts.display, fontSize: 32 }}>Beautifully done.</Text>
+            <Text style={{ marginTop: 7, color: colors.neutral[400], fontFamily: fonts.sans, fontSize: 13 }}>{completedMinutes} minutes of focused work</Text>
+            <Pressable onPress={() => setPhase('setup')} style={{ marginTop: 28, width: '100%', alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8, borderRadius: radii.pill, backgroundColor: colors.ember[500], paddingVertical: 15 }}>
+              <RotateCcw color={colors.ink[950]} size={15} />
+              <Text style={{ color: colors.ink[950], fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' }}>Done</Text>
+            </Pressable>
           </View>
         ) : (
-          <Text style={{ marginTop: 18, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 12 }}>
-            {paused ? 'Paused' : phase === 'break' ? 'Take a moment for yourself' : 'Stay with your task'}
-          </Text>
-        )}
-
-        <View style={{
-          width: 252,
-          height: 252,
-          marginTop: 24,
-          borderRadius: 126,
-          borderWidth: 8,
-          borderColor: 'rgba(255,255,255,0.08)',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: 'rgba(255,255,255,0.015)',
-        }}>
-          <View style={{
-            position: 'absolute',
-            inset: -8,
-            borderRadius: 134,
-            borderWidth: 8,
-            borderColor: phase === 'break' ? colors.ember[300] : colors.ember[400],
-            opacity: phase === 'setup' ? 0.3 : Math.max(0.35, progress),
-            transform: [{ rotate: `${Math.round(progress * 360)}deg` }],
-          }} />
-          <Text style={{ color: colors.white, fontFamily: fonts.numeric, fontSize: 48, fontWeight: '500', fontVariant: ['tabular-nums'] }}>
-            {phase === 'setup' ? formatClock(resumeSeconds > 0 ? resumeSeconds : durationMinutes * 60) : clockValue}
-          </Text>
-          {phase === 'focus' && elapsedSeconds >= targetSeconds && (
-            <Text style={{ marginTop: 4, color: colors.ember[300], fontFamily: fonts.sans, fontSize: 10, letterSpacing: 1.5 }}>OVERTIME</Text>
-          )}
-        </View>
-
-        <View style={{ width: '100%', marginTop: 28, flexDirection: 'row', justifyContent: 'center', gap: 10 }}>
-          {phase === 'setup' && (
-            <Pressable onPress={startFocus} style={{ minWidth: 184, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: radii.pill, backgroundColor: colors.ember[500], paddingVertical: 15, paddingHorizontal: 24 }}>
-              <Play color={colors.ink[950]} size={16} fill={colors.ink[950]} />
-              <Text style={{ color: colors.ink[950], fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' }}>
-                {resumeSeconds > 0 ? 'Resume focus' : 'Start focus'}
+          <View style={{ alignItems: 'center', paddingTop: 24 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+              {phase === 'break' && <Coffee color={colors.ember[300]} size={14} />}
+              <Text style={{ color: colors.neutral[400], fontFamily: fonts.sans, fontSize: 11, letterSpacing: 2 }}>
+                {phase === 'break' ? 'REST AND RESET' : 'FOCUSING'}
               </Text>
-            </Pressable>
-          )}
-          {phase === 'focus' && (
-            <>
-              <Pressable onPress={togglePause} style={{ minWidth: 146, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: radii.pill, backgroundColor: colors.ember[500], paddingVertical: 15, paddingHorizontal: 20 }}>
-                {paused ? <Play color={colors.ink[950]} size={16} fill={colors.ink[950]} /> : <Pause color={colors.ink[950]} size={16} fill={colors.ink[950]} />}
-                <Text style={{ color: colors.ink[950], fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' }}>{paused ? 'Resume' : 'Pause'}</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: endLocked }}
-                accessibilityLabel={endLocked ? 'End session locked until the timer finishes' : 'End focus session'}
-                disabled={endLocked}
-                onPress={endFocus}
-                style={{ width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.04)', opacity: endLocked ? 0.48 : 1 }}
-              >
-                {endLocked ? <LockKeyhole color={colors.neutral[500]} size={16} /> : <Square color={colors.neutral[300]} size={16} />}
-              </Pressable>
-            </>
-          )}
-          {phase === 'break' && (
-            <Pressable onPress={endBreak} style={{ minWidth: 184, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: radii.pill, backgroundColor: colors.ember[500], paddingVertical: 15, paddingHorizontal: 24 }}>
-              <Square color={colors.ink[950]} size={15} />
-              <Text style={{ color: colors.ink[950], fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' }}>End break</Text>
-            </Pressable>
-          )}
-          {phase === 'complete' && (
-            <Pressable onPress={() => setPhase('setup')} style={{ minWidth: 184, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: radii.pill, backgroundColor: colors.ember[500], paddingVertical: 15, paddingHorizontal: 24 }}>
-              <RotateCcw color={colors.ink[950]} size={15} />
-              <Text style={{ color: colors.ink[950], fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' }}>Done · {completedMinutes} min</Text>
-            </Pressable>
-          )}
-        </View>
-
-        {phase === 'setup' && resumeSeconds > 0 && (
-          <Pressable onPress={() => persistResume(0)} style={{ marginTop: 16, padding: 8 }}>
-            <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 11 }}>Discard saved progress</Text>
-          </Pressable>
-        )}
-        {phase === 'focus' && elapsedSeconds < targetSeconds && (
-          <Text style={{ marginTop: 15, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 11 }}>
-            {preferences.strictMode ? 'Stay with your focus until the timer finishes.' : 'End early to save progress and resume later.'}
-          </Text>
-        )}
-        {phase === 'setup' && (
-          <View style={{ width: '100%', marginTop: 18 }}>
-            <FocusSoundControl
-              mode="setup"
-              soundId={soundId}
-              soundPlaying={soundPlaying}
-              pro={isPro}
-              onChangeSound={changeSound}
-              onToggleSound={toggleSound}
-              onUpgrade={() => router.push('/paywall')}
-            />
+            </View>
+            {activeTask && phase === 'focus' && (
+              <Text numberOfLines={1} style={{ marginTop: 7, color: colors.white, fontFamily: fonts.sans, fontSize: 13 }}>{activeTask.title}</Text>
+            )}
+            <View style={{ width: 252, height: 252, marginTop: 27, alignItems: 'center', justifyContent: 'center' }}>
+              <Svg width={252} height={252} style={{ position: 'absolute' }}>
+                <Circle cx={126} cy={126} r={111} stroke="rgba(255,255,255,0.08)" strokeWidth={12} fill="none" />
+                <Circle
+                  cx={126}
+                  cy={126}
+                  r={111}
+                  stroke={phase === 'break' ? colors.ember[300] : colors.ember[400]}
+                  strokeWidth={12}
+                  strokeDasharray={`${2 * Math.PI * 111} ${2 * Math.PI * 111}`}
+                  strokeDashoffset={2 * Math.PI * 111 * (1 - progress)}
+                  strokeLinecap="round"
+                  fill="none"
+                  rotation={-90}
+                  origin="126, 126"
+                />
+              </Svg>
+              <Text style={{ color: colors.white, fontFamily: fonts.numeric, fontSize: 44, fontWeight: '500', fontVariant: ['tabular-nums'] }}>{clockValue}</Text>
+              {phase === 'focus' && elapsedSeconds >= targetSeconds && (
+                <Text style={{ marginTop: 4, color: colors.ember[300], fontFamily: fonts.sans, fontSize: 10, letterSpacing: 1.5 }}>OVERTIME</Text>
+              )}
+              {paused && <Text style={{ marginTop: 4, color: colors.ember[300], fontFamily: fonts.sans, fontSize: 11 }}>Paused</Text>}
+            </View>
+            <View style={{ width: '100%', marginTop: 27, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+              {phase === 'focus' && (
+                <>
+                  <Pressable
+                    accessibilityLabel={endLocked ? 'End session locked until the timer finishes' : 'End focus session'}
+                    disabled={endLocked}
+                    onPress={endFocus}
+                    style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.04)', opacity: endLocked ? 0.45 : 1 }}
+                  >
+                    {endLocked ? <LockKeyhole color={colors.neutral[500]} size={16} /> : <Square color={colors.neutral[300]} size={16} />}
+                  </Pressable>
+                  <Pressable onPress={togglePause} style={{ width: 62, height: 62, alignItems: 'center', justifyContent: 'center', borderRadius: 31, backgroundColor: colors.ember[500] }}>
+                    {paused ? <Play color={colors.ink[950]} size={22} fill={colors.ink[950]} /> : <Pause color={colors.ink[950]} size={22} fill={colors.ink[950]} />}
+                  </Pressable>
+                  <View style={{ width: 48 }} />
+                </>
+              )}
+              {phase === 'break' && (
+                <Pressable onPress={endBreak} style={{ minWidth: 184, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, borderRadius: radii.pill, backgroundColor: colors.ember[500], paddingVertical: 15, paddingHorizontal: 24 }}>
+                  <Square color={colors.ink[950]} size={15} />
+                  <Text style={{ color: colors.ink[950], fontFamily: fonts.sans, fontSize: 14, fontWeight: '700' }}>End break</Text>
+                </Pressable>
+              )}
+            </View>
+            {endLocked && (
+              <Text style={{ marginTop: 13, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 11, textAlign: 'center' }}>
+                Strict mode is on — this session runs until it&apos;s done.
+              </Text>
+            )}
+            {phase === 'focus' && (
+              <View style={{ width: '100%', marginTop: 26 }}>
+                <FocusSoundControl
+                  mode="active"
+                  soundId={soundId}
+                  soundPlaying={soundPlaying}
+                  pro={isPro}
+                  onChangeSound={changeSound}
+                  onToggleSound={toggleSound}
+                  onUpgrade={() => router.push('/paywall')}
+                />
+              </View>
+            )}
           </View>
         )}
-        {phase === 'focus' && (
-          <View style={{ width: '100%', marginTop: 18 }}>
-            <FocusSoundControl
-              mode="active"
-              soundId={soundId}
-              soundPlaying={soundPlaying}
-              pro={isPro}
-              onChangeSound={changeSound}
-              onToggleSound={toggleSound}
-              onUpgrade={() => router.push('/paywall')}
-            />
-          </View>
-        )}
-      </GlassCard>
+      </View>
     </Page>
   );
 }

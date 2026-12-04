@@ -9,6 +9,7 @@ import { ambientSounds } from '../data/ambientSounds';
 import { FREE_LAUNCH } from '../lib/featureAccess';
 import { FocusSoundPalette } from './FocusSoundPalette';
 import { colors, fonts, radii, surfaces } from '../theme';
+import { GlassSurface } from './GlassSurface';
 
 interface FocusSoundControlProps {
   soundId: string;
@@ -63,15 +64,17 @@ export function FocusSoundControl({
           accessibilityState={{ expanded: visible }}
           onPress={() => setVisible((value) => !value)}
           style={{
+            position: 'relative',
             minHeight: 68,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 12,
             padding: 12,
             borderRadius: radii.control,
-            ...surfaces.card,
+            overflow: 'hidden',
           }}
         >
+          <GlassSurface pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radii.control }} />
           <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: `${selected.accent}30` }}>
             <SelectedIcon color={selected.accent} size={20} />
           </View>
@@ -94,7 +97,7 @@ export function FocusSoundControl({
           <ChevronDown color={colors.neutral[500]} size={16} style={{ transform: [{ rotate: visible ? '180deg' : '0deg' }] }} />
         </Pressable>
       ) : (
-        <View style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radii.control, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)', backgroundColor: 'rgba(255,255,255,0.035)', padding: 8 }}>
+        <GlassSurface variant="glass" style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radii.control, padding: 8 }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Change focus sound, currently ${selected.name}`}
@@ -124,7 +127,7 @@ export function FocusSoundControl({
               ? <Volume2 color={colors.neutral[300]} size={16} />
               : <VolumeX color={colors.neutral[300]} size={16} />}
           </Pressable>
-        </View>
+        </GlassSurface>
       )}
 
       {mode === 'setup' && visible && (
@@ -147,7 +150,7 @@ export function FocusSoundControl({
               onPress={() => setVisible(false)}
               style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
             />
-            <View style={{ maxHeight: '88%', borderTopLeftRadius: radii.panel, borderTopRightRadius: radii.panel, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: colors.ink[900], paddingTop: 20, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 16) }}>
+            <GlassSurface variant="strong" intensity={52} style={{ maxHeight: '88%', borderTopLeftRadius: radii.panel, borderTopRightRadius: radii.panel, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingTop: 20, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 16) }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <View>
                   <Text style={{ color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 9, fontWeight: '700', letterSpacing: 1.5 }}>
@@ -192,7 +195,7 @@ export function FocusSoundControl({
                   {soundPlaying ? 'Stop sound' : 'Play sound'}
                 </Text>
               </Pressable>
-            </View>
+            </GlassSurface>
           </View>
         </Modal>
       )}

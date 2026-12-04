@@ -2,6 +2,7 @@ import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import LockKeyhole from 'lucide-react-native/icons/lock-keyhole';
 import { ambientSounds, soundCategories } from '../data/ambientSounds';
 import { FREE_LAUNCH } from '../lib/featureAccess';
+import { GlassSurface } from './GlassSurface';
 import { colors, fonts, radii } from '../theme';
 
 interface FocusSoundPaletteProps {
@@ -78,12 +79,26 @@ export function FocusSoundPalette({
                       overflow: 'hidden',
                       borderRadius: radii.control,
                       borderWidth: 1,
-                      borderColor: selected ? sound.accent : 'rgba(255,255,255,0.06)',
-                      backgroundColor: selected ? 'rgba(24,28,34,0.95)' : 'rgba(255,255,255,0.035)',
+                      borderColor: selected ? sound.accent : 'transparent',
                       padding: 11,
                       opacity: locked ? 0.67 : 1,
                     }}
                   >
+                    <GlassSurface
+                      pointerEvents="none"
+                      variant={selected ? 'strong' : 'inset'}
+                      intensity={selected ? 52 : 0}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        right: 0,
+                        bottom: 0,
+                        left: 0,
+                        borderRadius: radii.control,
+                        borderWidth: selected ? 1 : 0,
+                        borderColor: selected ? sound.accent : 'transparent',
+                      }}
+                    />
                     {selected && (
                       <View
                         pointerEvents="none"

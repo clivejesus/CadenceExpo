@@ -3,6 +3,7 @@ import BellOff from 'lucide-react-native/icons/bell-off';
 import Check from 'lucide-react-native/icons/check';
 import Lock from 'lucide-react-native/icons/lock';
 import Svg, { Circle, Line } from 'react-native-svg';
+import { GlassSurface } from './GlassSurface';
 import { colors, fonts, radii } from '../theme';
 
 const TIMER_SIZE = 220;
@@ -20,7 +21,7 @@ export function TimerOnboardingVisual() {
 
   return (
     <View style={{ width: TIMER_SIZE, height: TIMER_SIZE, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}>
-      <View style={{ position: 'absolute', width: TIMER_SIZE, height: TIMER_SIZE, borderRadius: center, borderWidth: 1, borderColor: 'rgba(255,255,255,0.09)', backgroundColor: 'rgba(255,255,255,0.025)' }} />
+      <GlassSurface variant="glass" style={{ position: 'absolute', width: TIMER_SIZE, height: TIMER_SIZE, borderRadius: center }} />
       <Svg width={TIMER_SIZE} height={TIMER_SIZE} style={{ position: 'absolute' }}>
         <Circle
           cx={center}
@@ -86,12 +87,12 @@ export function TimerOnboardingVisual() {
 
 export function BlockOnboardingVisual() {
   return (
-    <View style={{ width: '100%', maxWidth: 260, alignSelf: 'center', borderRadius: radii.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(24,28,34,0.9)', padding: 20 }}>
+    <GlassSurface variant="strong" style={{ width: '100%', maxWidth: 260, alignSelf: 'center', borderRadius: radii.card, padding: 20 }}>
       <View style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={{ color: colors.neutral[500], fontFamily: fonts.numeric, fontSize: 11 }}>9:41</Text>
         <Lock color={colors.neutral[500]} size={14} />
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.045)', padding: 12 }}>
+      <GlassSurface variant="inset" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderRadius: 16, padding: 12 }}>
         <View style={{ width: 36, height: 36, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: '#E1306C' }}>
           <Text style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 13, fontWeight: '700' }}>IG</Text>
         </View>
@@ -100,8 +101,8 @@ export function BlockOnboardingVisual() {
           <Text style={{ marginTop: 3, color: colors.neutral[400], fontFamily: fonts.sans, fontSize: 10, lineHeight: 15 }}>A reminder to keep this app closed during focus.</Text>
         </View>
         <BellOff color={colors.neutral[500]} size={15} style={{ marginTop: 2, flexShrink: 0 }} />
-      </View>
-    </View>
+      </GlassSurface>
+    </GlassSurface>
   );
 }
 
@@ -109,7 +110,7 @@ const insightBars = [30, 55, 40, 80, 65, 90, 50];
 
 export function InsightsOnboardingVisual() {
   return (
-    <View style={{ width: '100%', maxWidth: 260, alignSelf: 'center', borderRadius: radii.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(24,28,34,0.9)', padding: 20 }}>
+    <GlassSurface variant="strong" style={{ width: '100%', maxWidth: 260, alignSelf: 'center', borderRadius: radii.card, padding: 20 }}>
       <Text style={{ color: colors.neutral[400], fontFamily: fonts.sans, fontSize: 12 }}>This week</Text>
       <Text style={{ marginTop: 4, color: colors.white, fontFamily: fonts.display, fontSize: 24 }}>6h 40m focused</Text>
       <View style={{ height: 96, marginTop: 20, flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
@@ -120,7 +121,7 @@ export function InsightsOnboardingVisual() {
           />
         ))}
       </View>
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -132,9 +133,9 @@ const plannerRows = [
 
 export function PlannerOnboardingVisual() {
   return (
-    <View style={{ width: '100%', maxWidth: 260, alignSelf: 'center', gap: 10, borderRadius: radii.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(24,28,34,0.9)', padding: 20 }}>
+    <GlassSurface variant="strong" style={{ width: '100%', maxWidth: 260, alignSelf: 'center', gap: 10, borderRadius: radii.card, padding: 20 }}>
       {plannerRows.map((row) => (
-        <View key={row.title} style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.045)', paddingHorizontal: 12, paddingVertical: 9 }}>
+        <GlassSurface key={row.title} variant="inset" style={{ minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 9 }}>
           <View style={{
             width: 20,
             height: 20,
@@ -157,8 +158,8 @@ export function PlannerOnboardingVisual() {
           }}>
             {row.title}
           </Text>
-        </View>
+        </GlassSurface>
       ))}
-    </View>
+    </GlassSurface>
   );
 }
