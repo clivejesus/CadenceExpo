@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Cadence",
+    "slug": "cadence",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "cadence",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0a0d10",
+    "plugins": [
+      "expo-router",
+      "./plugins/withPurchaseSafeLaunchMode",
+      [
+        "expo-notifications",
+        {
+          "color": "#fb923c",
+          "defaultChannel": "cadence-reminders"
+        }
+      ],
+      "react-native-audio-api"
+    ],
+    "ios": {
+      "bundleIdentifier": "app.cadence.focus",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "app.cadence.focus",
+      "adaptiveIcon": {
+        "backgroundColor": "#0a0d10",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

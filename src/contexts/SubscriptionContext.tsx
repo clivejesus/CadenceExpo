@@ -1,0 +1,76 @@
+import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { useAppData } from './AppDataContext';
+import { useAuth } from './AuthContext';
+import { getRevenueCatEntitlement, isRevenueCatConfigured } from '../lib/revenuecat';
+
+interface SubscriptionContextValue {
+  isPro: boolean;
+  refreshSubscription: () => Promise<boolean>;
+}
+
+const SubscriptionContext = createContext<SubscriptionContextValue | null>(null);
+
+export function SubscriptionProvider({ children }: PropsWithChildren) {
+  const { profile } = useAppData();
+  const { user, isGuest, loading: authLoading } = useAuth();
+  const [revenueCatIsPro, setRevenueCatIsPro] = useState(false);
+  const currentUserId = useRef<string | null>(null);
+
+  useEffect(() => {
+    currentUserId.current = user && !isGuest ? user.id : null;
+  }, [user, isGuest]);
+
+  const refreshSubscription = useCallback(async () => {
+    if (!user || isGuest || !isRevenueCatConfigured()) {
+      setRevenueCatIsPro(false);
+      return false;
+    }
+
+    const userId = user.id;
+    const entitled = await getRevenueCatEntitlement(userId);
+    if (currentUserId.current === userId) setRevenueCatIsPro(entitled);
+    return entitled;
+  }, [user, isGuest]);
+
+  useEffect(() => {
+    if (authLoading) return undefined;
+    if (!user || isGuest || !isRevenueCatConfigured()) {
+      setRevenueCatIsPro(false);
+      return undefined;
+    }
+
+    let active = true;
+    const refresh = () => {
+      void getRevenueCatEntitlement(user.id)
+        .then((entitled) => {
+          if (active) setRevenueCatIsPro(entitled);
+        })
+        .catch((error: unknown) => {
+          if (active) console.error('[billing] RevenueCat entitlement refresh failed:', error);
+        });
+    };
+
+    refresh();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (active && state === 'active') refresh();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [authLoading, user, isGuest]);
+
+  const value = useMemo<SubscriptionContextValue>(() => ({
+    isPro: profile.plan === 'pro' || revenueCatIsPro,
+    refreshSubscription,
+  }), [profile.plan, revenueCatIsPro, refreshSubscription]);
+
+  return <SubscriptionContext.Provider value={value}>{children}</SubscriptionContext.Provider>;
+}
+
+export function useSubscription() {
+  const value = useContext(SubscriptionContext);
+  if (!value) throw new Error('useSubscription must be used within SubscriptionProvider');
+  return value;
+}
