@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import Purchases from 'react-native-purchases';
-import type { RevenueCatOffering } from './revenuecat';
+import type { SubscriptionOffering } from './revenuecat';
 
 function apiKey(): string {
   if (Platform.OS === 'ios') return process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY?.trim() ?? '';
@@ -25,7 +25,7 @@ function hasProEntitlement(customerInfo: Awaited<ReturnType<typeof Purchases.get
   return Boolean(customerInfo.entitlements.active.pro);
 }
 
-export async function getNativeRevenueCatOffering(userId: string): Promise<RevenueCatOffering> {
+export async function getNativeRevenueCatOffering(userId: string): Promise<SubscriptionOffering> {
   const purchases = await purchasesForUser(userId);
   const [offerings, customerInfo] = await Promise.all([
     purchases.getOfferings(),

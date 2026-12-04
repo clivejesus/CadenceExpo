@@ -16,7 +16,7 @@ export default function TermsScreen() {
       </LegalParagraph>
       <LegalHeading>Subscriptions & billing</LegalHeading>
       <LegalParagraph>
-        Cadence Pro subscriptions are processed through the Apple App Store or Google Play on mobile, and through RevenueCat-hosted checkout on the web. The price, billing period, renewal terms, and applicable cancellation details are shown by the checkout provider before you confirm a purchase. Subscription access is linked to the Cadence account used at checkout. Manage or cancel a subscription through the provider where you purchased it.
+        Cadence Pro subscriptions are processed through the Apple App Store or Google Play on mobile, and through Paddle checkout on the web. The price, billing period, renewal terms, and applicable cancellation details are shown by the checkout provider before you confirm a purchase. Subscription access is linked to the Cadence account used at checkout. Manage or cancel a subscription through the provider where you purchased it.
       </LegalParagraph>
       <LegalHeading>Acceptable use</LegalHeading>
       <LegalParagraph>

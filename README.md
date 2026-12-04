@@ -49,6 +49,14 @@ JavaScript assets in `dist`. The script limits Metro to one worker to avoid
 excessive memory use during all-platform exports. The generated `dist/` output
 is ignored by Git.
 
+## Free launch
+
+The app currently launches with all focus sounds and distraction planning
+available to everyone. The subscription screen and provider integrations are
+retained but hidden from the normal app flow. This is controlled by
+`src/lib/featureAccess.ts`; only disable `FREE_LAUNCH` when billing is ready to
+be offered.
+
 ## Environment variables
 
 | Variable | Used for |
@@ -56,13 +64,17 @@ is ignored by Git.
 | `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Public Supabase anon key; protect data with the existing RLS policies |
 | `EXPO_PUBLIC_VAPID_PUBLIC_KEY` | Browser Web Push subscription key |
-| `EXPO_PUBLIC_REVENUECAT_WEB_API_KEY` | RevenueCat Web Billing |
+| `EXPO_PUBLIC_PADDLE_CLIENT_TOKEN` | Paddle.js client-side token for web checkout |
+| `EXPO_PUBLIC_PADDLE_ENVIRONMENT` | `sandbox` or `production` |
+| `EXPO_PUBLIC_PADDLE_MONTHLY_PRICE_ID` | Paddle monthly Pro price ID |
+| `EXPO_PUBLIC_PADDLE_YEARLY_PRICE_ID` | Paddle yearly Pro price ID |
 | `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` | RevenueCat iOS SDK |
 | `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` | RevenueCat Android SDK |
 
 `EXPO_PUBLIC_*` values are embedded in client builds and must not contain
 private credentials. Keep the VAPID private key, Supabase service-role key,
-and RevenueCat webhook authorization in Supabase Edge Function secrets only.
+RevenueCat webhook authorization, Paddle webhook secret, and Paddle checkout
+signing secret in Supabase Edge Function secrets only.
 `.env` files are ignored; commit only `.env.example`.
 
 ## Backend and integrations
@@ -72,8 +84,8 @@ and RevenueCat webhook authorization in Supabase Edge Function secrets only.
 Apply the migrations in the original Cadence repository's
 `../Cadence/supabase/migrations` directory to the Supabase project. They define
 the app tables, RLS policies, leaderboard RPC, push-subscription storage, and
-RevenueCat webhook handling. Keep the backend migrations and Edge Functions
-deployed in step with the client.
+RevenueCat and Paddle webhook handling. Keep the backend migrations and Edge
+Functions deployed in step with the client.
 
 ### Native reminders
 
@@ -100,13 +112,28 @@ app.
 
 ### RevenueCat
 
-Configure the `pro` entitlement and matching platform products and offering in
-RevenueCat. Web checkout uses RevenueCat's hosted paywall; iOS and Android
-purchase and restore flows use the native SDK and require development or
-production builds. Configure the RevenueCat webhook and its authorization
-secret on the Supabase backend so Pro access remains server-authoritative.
-Purchases cannot be tested until public SDK keys, store products, and the
-RevenueCat offering are configured.
+RevenueCat is used only for iOS and Android in-app purchases. Configure the
+`pro` entitlement, matching platform products, and current offering in
+RevenueCat. Native purchase and restore flows require development or production
+builds. Keep the RevenueCat webhook deployed so native purchase state remains
+server-authoritative.
+
+### Paddle
+
+Paddle.js handles web checkout. Configure a client-side token and recurring
+monthly/yearly Pro prices, then set the matching `EXPO_PUBLIC_PADDLE_*` values.
+Do not expose Paddle API keys or webhook secrets in the app.
+
+Deploy `create-paddle-checkout-token` with normal Supabase JWT verification and
+deploy `paddle-webhook` with JWT verification disabled. Set
+`PADDLE_WEBHOOK_SECRET`, `PADDLE_CHECKOUT_SIGNING_SECRET`,
+`PADDLE_PRO_MONTHLY_PRICE_ID`, and `PADDLE_PRO_YEARLY_PRICE_ID` as Supabase
+function secrets. Configure a Paddle notification destination pointing to
+`https://<project-ref>.supabase.co/functions/v1/paddle-webhook` and subscribe
+to `subscription.created`, `subscription.updated`, `subscription.activated`,
+`subscription.resumed`, `subscription.paused`, `subscription.canceled`, and
+`subscription.past_due`. Apply the Paddle billing migration before enabling
+live checkout. Only signed webhook events grant or revoke web Pro access.
 
 ### Focus audio
 
@@ -120,5 +147,7 @@ release.
 - The distraction plan is a reminder and planning tool; it does not block
   other apps or websites.
 - Local reminders are native-only. Web reminders use Web Push when configured.
+- Web subscriptions use Paddle; mobile in-app purchases continue to use
+  RevenueCat and the platform stores.
 - The original React/Vite app remains in the sibling `Cadence` project and is
   the design and behavior reference.

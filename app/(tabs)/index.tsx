@@ -11,6 +11,7 @@ import { Avatar } from '../../src/components/Avatar';
 import { colors, fonts, radii } from '../../src/theme';
 import { useAppData } from '../../src/contexts/AppDataContext';
 import { useSubscription } from '../../src/contexts/SubscriptionContext';
+import { FREE_LAUNCH } from '../../src/lib/featureAccess';
 
 function greeting(date = new Date()) {
   const hour = date.getHours();
@@ -64,7 +65,7 @@ export default function HomeScreen() {
               {firstName}
             </Text>
             <Text style={{ marginTop: 1, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 11 }}>
-              {isPro ? 'Pro member' : 'Your focus journey'}
+              {!FREE_LAUNCH && isPro ? 'Pro member' : 'Your focus journey'}
             </Text>
           </View>
         </View>

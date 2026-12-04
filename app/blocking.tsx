@@ -14,6 +14,7 @@ import { blockedApps } from '../src/data/blockedApps';
 import { sanitizeBlockingRules } from '../src/data/sanitize';
 import { useAppData } from '../src/contexts/AppDataContext';
 import { useSubscription } from '../src/contexts/SubscriptionContext';
+import { FREE_LAUNCH } from '../src/lib/featureAccess';
 import { BlockingRule, BlockingRuleKind } from '../src/types/blocklist';
 import { colors, fonts, radii, surfaces } from '../src/theme';
 
@@ -142,7 +143,7 @@ export default function BlockingScreen() {
     ]);
   };
 
-  if (!isPro) {
+  if (!FREE_LAUNCH && !isPro) {
     return (
       <Page>
         <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back to profile" style={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.06)' }}>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import Check from 'lucide-react-native/icons/check';
@@ -10,14 +10,15 @@ import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import { useAppData } from '../src/contexts/AppDataContext';
 import { useAuth } from '../src/contexts/AuthContext';
 import { useSubscription } from '../src/contexts/SubscriptionContext';
+import { FREE_LAUNCH } from '../src/lib/featureAccess';
 import {
-  getRevenueCatConfigurationMessage,
-  getRevenueCatOffering,
-  isRevenueCatConfigured,
-  purchaseRevenueCatPlan,
-  restoreRevenueCatPurchases,
-  RevenueCatPlan,
-} from '../src/lib/revenuecat';
+  getBillingConfigurationMessage,
+  getSubscriptionOffering,
+  isBillingConfigured,
+  purchaseSubscriptionPlan,
+  restoreNativeSubscriptionPurchases,
+} from '../src/lib/billing';
+import type { SubscriptionPlan } from '../src/lib/billing';
 import { colors, fonts, radii } from '../src/theme';
 
 const benefits = [
@@ -35,13 +36,13 @@ const benefits = [
   },
 ];
 
-export default function PaywallScreen() {
+function PaywallContent() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile, syncNow } = useAppData();
   const { user, isGuest, loading: authLoading } = useAuth();
   const { isPro, refreshSubscription } = useSubscription();
-  const [plans, setPlans] = useState<RevenueCatPlan[]>([]);
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState('');
   const [plansLoading, setPlansLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,15 +57,15 @@ export default function PaywallScreen() {
       setError('Sign in to a Cadence account before starting a subscription.');
       return;
     }
-    if (!isRevenueCatConfigured()) {
-      setError(getRevenueCatConfigurationMessage());
+    if (!isBillingConfigured()) {
+      setError(getBillingConfigurationMessage());
       return;
     }
 
     setPlansLoading(true);
     setError('');
     try {
-      const offering = await getRevenueCatOffering(user.id);
+      const offering = await getSubscriptionOffering(user.id);
       setPlans(offering.plans);
       setSelectedPlanId((current) => (
         offering.plans.some((plan) => plan.id === current)
@@ -89,7 +90,7 @@ export default function PaywallScreen() {
       setError('Sign in to a Cadence account before starting a subscription.');
       return;
     }
-    if (!isWeb && !selectedPlanId) {
+    if (!selectedPlanId) {
       setError('Choose an available subscription plan first.');
       return;
     }
@@ -98,14 +99,19 @@ export default function PaywallScreen() {
     setError('');
     setNotice('');
     try {
-      const purchased = await purchaseRevenueCatPlan(user.id, selectedPlanId, user.email || undefined);
+      const purchased = await purchaseSubscriptionPlan(user.id, selectedPlanId, user.email || undefined);
       if (!purchased) return;
 
-      const entitled = await refreshSubscription();
-      await syncNow();
-      setNotice(entitled
-        ? 'Your Cadence Pro purchase is confirmed and your membership is active.'
-        : 'Your purchase is confirmed. Cadence is syncing your membership to this account.');
+      if (isWeb) {
+        await syncNow();
+        setNotice('Checkout completed. Paddle is confirming your subscription; Pro access will unlock when the signed confirmation arrives.');
+      } else {
+        const entitled = await refreshSubscription();
+        await syncNow();
+        setNotice(entitled
+          ? 'Your Cadence Pro purchase is confirmed and your membership is active.'
+          : 'Your purchase is confirmed. Cadence is syncing your membership to this account.');
+      }
     } catch (purchaseError) {
       setError(purchaseError instanceof Error ? purchaseError.message : 'Could not complete the purchase. Please try again.');
     } finally {
@@ -119,7 +125,7 @@ export default function PaywallScreen() {
     setError('');
     setNotice('');
     try {
-      const restored = await restoreRevenueCatPurchases(user.id);
+      const restored = await restoreNativeSubscriptionPurchases(user.id);
       if (!restored) {
         setNotice('No active Cadence Pro purchase was found for this store account.');
         return;
@@ -233,11 +239,7 @@ export default function PaywallScreen() {
               <Text style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>
                 Choose the plan that works for you
               </Text>
-              {isWeb ? (
-                <Text style={{ marginTop: 6, color: colors.neutral[400], fontFamily: fonts.sans, fontSize: 11, lineHeight: 17, textAlign: 'center' }}>
-                  View current plans, localized prices, and billing terms in the secure checkout.
-                </Text>
-              ) : plans.length > 0 ? (
+              {plans.length > 0 ? (
                 <View style={{ marginTop: 12, gap: 8 }}>
                   {plans.map((plan) => {
                     const selected = plan.id === selectedPlanId;
@@ -274,7 +276,7 @@ export default function PaywallScreen() {
                 </View>
               ) : (
                 <Text style={{ marginTop: 6, color: colors.neutral[400], fontFamily: fonts.sans, fontSize: 11, lineHeight: 17, textAlign: 'center' }}>
-                  {plansLoading ? 'Loading plans…' : 'Plans will appear here when the store offering is available.'}
+                  {plansLoading ? 'Loading plans…' : 'Plans will appear here when billing is configured.'}
                 </Text>
               )}
             </View>
@@ -321,7 +323,7 @@ export default function PaywallScreen() {
           <View style={{ width: '100%', maxWidth: 620, alignSelf: 'center' }}>
             <Pressable
               accessibilityRole="button"
-              disabled={busy || plansLoading || (!isPro && canPurchase && !isWeb && !selectedPlanId)}
+              disabled={busy || plansLoading || (!isPro && canPurchase && !selectedPlanId)}
               onPress={() => {
                 if (isPro) router.back();
                 else if (canPurchase) void handlePurchase();
@@ -339,7 +341,7 @@ export default function PaywallScreen() {
                       : plansLoading
                         ? 'Loading plans…'
                         : isWeb
-                          ? 'View subscription plans'
+                        ? 'Continue to secure checkout'
                           : 'Continue with selected plan'}
               </Text>
             </Pressable>
@@ -361,4 +363,9 @@ export default function PaywallScreen() {
       </View>
     </View>
   );
+}
+
+export default function PaywallScreen() {
+  if (FREE_LAUNCH) return <Redirect href="/(tabs)" />;
+  return <PaywallContent />;
 }

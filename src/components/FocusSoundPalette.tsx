@@ -1,6 +1,7 @@
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import LockKeyhole from 'lucide-react-native/icons/lock-keyhole';
 import { ambientSounds, soundCategories } from '../data/ambientSounds';
+import { FREE_LAUNCH } from '../lib/featureAccess';
 import { colors, fonts, radii } from '../theme';
 
 interface FocusSoundPaletteProps {
@@ -48,7 +49,7 @@ export function FocusSoundPalette({
               {sounds.map((sound) => {
                 const Icon = sound.icon;
                 const selected = sound.id === soundId;
-                const locked = sound.premium && !pro;
+                const locked = !FREE_LAUNCH && sound.premium && !pro;
                 return (
                   <Pressable
                     key={sound.id}

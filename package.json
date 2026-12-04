@@ -9,8 +9,8 @@
     "@expo-google-fonts/fraunces": "^0.4.1",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@paddle/paddle-js": "^1.6.6",
     "@react-native-async-storage/async-storage": "2.2.0",
-    "@revenuecat/purchases-js": "^1.80.0",
     "@supabase/supabase-js": "^2.120.0",
     "date-fns": "^4.4.0",
     "expo": "~58.1.1",
@@ -45,9 +45,9 @@
     "@radix-ui/react-use-layout-effect": "1.1.2"
   },
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "start": "node --max-old-space-size=4096 node_modules/expo/bin/cli start --scheme cadence",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "export": "expo export --max-workers 1",
     "typecheck": "tsc --noEmit"

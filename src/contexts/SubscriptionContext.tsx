@@ -1,8 +1,9 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useAppData } from './AppDataContext';
 import { useAuth } from './AuthContext';
-import { getRevenueCatEntitlement, isRevenueCatConfigured } from '../lib/revenuecat';
+import { getNativeSubscriptionEntitlement } from '../lib/billing';
+import { isNativeRevenueCatConfigured } from '../lib/revenuecat';
 
 interface SubscriptionContextValue {
   isPro: boolean;
@@ -12,7 +13,7 @@ interface SubscriptionContextValue {
 const SubscriptionContext = createContext<SubscriptionContextValue | null>(null);
 
 export function SubscriptionProvider({ children }: PropsWithChildren) {
-  const { profile } = useAppData();
+  const { profile, syncNow } = useAppData();
   const { user, isGuest, loading: authLoading } = useAuth();
   const [revenueCatIsPro, setRevenueCatIsPro] = useState(false);
   const currentUserId = useRef<string | null>(null);
@@ -22,32 +23,37 @@ export function SubscriptionProvider({ children }: PropsWithChildren) {
   }, [user, isGuest]);
 
   const refreshSubscription = useCallback(async () => {
-    if (!user || isGuest || !isRevenueCatConfigured()) {
+    if (Platform.OS === 'web') {
+      await syncNow();
+      return profile.plan === 'pro';
+    }
+
+    if (!user || isGuest || !isNativeRevenueCatConfigured()) {
       setRevenueCatIsPro(false);
       return false;
     }
 
     const userId = user.id;
-    const entitled = await getRevenueCatEntitlement(userId);
+    const entitled = await getNativeSubscriptionEntitlement(userId);
     if (currentUserId.current === userId) setRevenueCatIsPro(entitled);
     return entitled;
-  }, [user, isGuest]);
+  }, [user, isGuest, profile.plan, syncNow]);
 
   useEffect(() => {
     if (authLoading) return undefined;
-    if (!user || isGuest || !isRevenueCatConfigured()) {
+    if (Platform.OS === 'web' || !user || isGuest || !isNativeRevenueCatConfigured()) {
       setRevenueCatIsPro(false);
       return undefined;
     }
 
     let active = true;
     const refresh = () => {
-      void getRevenueCatEntitlement(user.id)
+      void getNativeSubscriptionEntitlement(user.id)
         .then((entitled) => {
           if (active) setRevenueCatIsPro(entitled);
         })
         .catch((error: unknown) => {
-          if (active) console.error('[billing] RevenueCat entitlement refresh failed:', error);
+          if (active) console.error('[billing] native store entitlement refresh failed:', error);
         });
     };
 

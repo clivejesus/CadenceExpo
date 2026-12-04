@@ -6,6 +6,7 @@ import Volume2 from 'lucide-react-native/icons/volume-2';
 import VolumeX from 'lucide-react-native/icons/volume-x';
 import X from 'lucide-react-native/icons/x';
 import { ambientSounds } from '../data/ambientSounds';
+import { FREE_LAUNCH } from '../lib/featureAccess';
 import { FocusSoundPalette } from './FocusSoundPalette';
 import { colors, fonts, radii, surfaces } from '../theme';
 
@@ -79,7 +80,7 @@ export function FocusSoundControl({
               <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.white, fontFamily: fonts.sans, fontSize: 13, fontWeight: '600' }}>
                 {selected.name}
               </Text>
-              {selected.premium && (
+              {selected.premium && !FREE_LAUNCH && (
                 <Text style={{ color: colors.ember[300], fontFamily: fonts.sans, fontSize: 9, fontWeight: '700', letterSpacing: 0.5 }}>
                   PRO
                 </Text>
@@ -89,7 +90,7 @@ export function FocusSoundControl({
               Focus sound
             </Text>
           </View>
-          <SoundBars active={!selected.premium || pro} color={selected.accent} />
+          <SoundBars active={!selected.premium || pro || FREE_LAUNCH} color={selected.accent} />
           <ChevronDown color={colors.neutral[500]} size={16} style={{ transform: [{ rotate: visible ? '180deg' : '0deg' }] }} />
         </Pressable>
       ) : (

@@ -24,6 +24,7 @@ import { Avatar } from '../../src/components/Avatar';
 import { useAppData } from '../../src/contexts/AppDataContext';
 import { useAuth } from '../../src/contexts/AuthContext';
 import { useSubscription } from '../../src/contexts/SubscriptionContext';
+import { FREE_LAUNCH } from '../../src/lib/featureAccess';
 import { getReminderPermission, reconcileReminderSchedule, requestReminderPermission } from '../../src/lib/reminders';
 import type { ReminderPermission } from '../../src/lib/reminders';
 import {
@@ -392,26 +393,28 @@ export default function ProfileScreen() {
         </View>
       </GlassCard>
 
-      <GlassCard padding={0} style={{ marginTop: 13, overflow: 'hidden' }}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/paywall')}
-          style={{ minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 15 }}
-        >
-          <View style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: 'rgba(245,158,11,0.14)' }}>
-            <Crown color={colors.ember[300]} size={17} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 12, fontWeight: '700' }}>
-              {isPro ? 'Cadence Pro' : 'Explore Cadence Pro'}
-            </Text>
-            <Text style={{ marginTop: 3, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10 }}>
-              {isPro ? 'Your premium focus tools are unlocked' : 'Unlock premium sounds and distraction planning'}
-            </Text>
-          </View>
-          <ChevronRight color={colors.neutral[500]} size={16} />
-        </Pressable>
-      </GlassCard>
+      {!FREE_LAUNCH && (
+        <GlassCard padding={0} style={{ marginTop: 13, overflow: 'hidden' }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/paywall')}
+            style={{ minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 15 }}
+          >
+            <View style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: 'rgba(245,158,11,0.14)' }}>
+              <Crown color={colors.ember[300]} size={17} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 12, fontWeight: '700' }}>
+                {isPro ? 'Cadence Pro' : 'Explore Cadence Pro'}
+              </Text>
+              <Text style={{ marginTop: 3, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10 }}>
+                {isPro ? 'Your premium focus tools are unlocked' : 'Unlock premium sounds and distraction planning'}
+              </Text>
+            </View>
+            <ChevronRight color={colors.neutral[500]} size={16} />
+          </Pressable>
+        </GlassCard>
+      )}
 
       <View style={{ marginTop: 25 }}>
         <Text style={{ marginHorizontal: 4, marginBottom: 10, color: colors.white, fontFamily: fonts.sans, fontSize: 14, fontWeight: '600' }}>Focus preferences</Text>
@@ -510,7 +513,7 @@ export default function ProfileScreen() {
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 12, fontWeight: '600' }}>Distraction plan</Text>
               <Text style={{ marginTop: 3, color: colors.neutral[500], fontFamily: fonts.sans, fontSize: 10 }}>
-                {isPro ? 'Plan reminders by schedule, app, or website' : 'Advanced planning with Cadence Pro'}
+                {!FREE_LAUNCH && !isPro ? 'Advanced planning with Cadence Pro' : 'Plan reminders by schedule, app, or website'}
               </Text>
             </View>
             <ChevronRight color={colors.neutral[500]} size={16} />
