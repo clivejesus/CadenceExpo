@@ -23,9 +23,25 @@ let active: ActiveGraph | null = null;
 let requestGeneration = 0;
 
 async function getContext(): Promise<AudioContext> {
+  if (!isAudioAvailable()) {
+    throw new Error('Focus sound playback requires a development build. Expo Go does not include the audio module.');
+  }
   const { AudioContext } = await import('react-native-audio-api');
   if (!sharedCtx || sharedCtx.state === 'closed') sharedCtx = new AudioContext();
   return sharedCtx;
+}
+
+export function isAudioAvailable(): boolean {
+  const audioFactories = [
+    'createAudioContext',
+    'createOfflineAudioContext',
+    'createAudioRecorder',
+    'createAudioBuffer',
+    'createAudioDecoder',
+    'createAudioFileUtils',
+  ];
+  return audioFactories.every((factory) => typeof Reflect.get(globalThis, factory) === 'function')
+    && Reflect.get(globalThis, 'AudioEventEmitter') != null;
 }
 
 function noiseBuffer(ctx: AudioContext): AudioBuffer {

@@ -18,7 +18,7 @@ import { GlassSurface } from '../../src/components/GlassSurface';
 import { useAppData } from '../../src/contexts/AppDataContext';
 import { useSubscription } from '../../src/contexts/SubscriptionContext';
 import { ambientSounds } from '../../src/data/ambientSounds';
-import { isSoundActive, startSound, stopSound } from '../../src/lib/audio';
+import { isAudioAvailable, isSoundActive, startSound, stopSound } from '../../src/lib/audio';
 import { colors, fonts, radii } from '../../src/theme';
 
 type Phase = 'setup' | 'focus' | 'break' | 'complete';
@@ -119,6 +119,15 @@ export default function FocusScreen() {
   };
 
   const playSound = async (id: string) => {
+    if (!isAudioAvailable()) {
+      setSoundPlaying(false);
+      Alert.alert(
+        'Focus sounds unavailable',
+        'Expo Go does not include Cadence’s audio module. Use a development build to play focus sounds.',
+      );
+      return;
+    }
+
     const request = ++soundRequest.current;
     setSoundPlaying(true);
     try {
@@ -231,7 +240,7 @@ export default function FocusScreen() {
             </Text>
 
             {activeTask && (
-              <View style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: radii.panel, borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', backgroundColor: 'rgba(255,255,255,0.04)', paddingHorizontal: 15, paddingVertical: 12 }}>
+              <GlassSurface style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: radii.panel, paddingHorizontal: 15, paddingVertical: 12 }}>
                 <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.ember[400] }} />
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 13 }}>{activeTask.title}</Text>
@@ -240,7 +249,7 @@ export default function FocusScreen() {
                 <Pressable accessibilityLabel="Clear selected task" onPress={() => setActiveTaskId(null)} hitSlop={10}>
                   <Text style={{ color: colors.neutral[500], fontSize: 18 }}>×</Text>
                 </Pressable>
-              </View>
+              </GlassSurface>
             )}
 
             {resumeSeconds > 0 && (
@@ -276,8 +285,15 @@ export default function FocusScreen() {
                         setDurationMinutes(minutes);
                         if (resumeSeconds >= minutes * 60) persistResume(0);
                       }}
-                      style={{ borderRadius: radii.pill, borderWidth: 1, borderColor: selected ? colors.ember[400] : 'rgba(255,255,255,0.08)', backgroundColor: selected ? colors.ember[500] : 'rgba(255,255,255,0.045)', paddingHorizontal: 15, paddingVertical: 9 }}
+                      style={{ position: 'relative', overflow: 'hidden', borderRadius: radii.pill, borderWidth: 1, borderColor: selected ? colors.ember[400] : 'transparent', backgroundColor: selected ? colors.ember[500] : 'transparent', paddingHorizontal: 15, paddingVertical: 9 }}
                     >
+                      {!selected && (
+                        <GlassSurface
+                          pointerEvents="none"
+                          variant="inset"
+                          style={{ position: 'absolute', top: -1, right: -1, bottom: -1, left: -1, borderRadius: radii.pill, borderWidth: 0, elevation: 0, shadowOpacity: 0 }}
+                        />
+                      )}
                       <Text style={{ color: selected ? colors.ink[950] : colors.neutral[300], fontFamily: fonts.numeric, fontSize: 11, fontWeight: selected ? '700' : '400' }}>{minutes}m</Text>
                     </Pressable>
                   );
@@ -308,7 +324,7 @@ export default function FocusScreen() {
               onPress={() => updatePreferences({ blockDuringFocus: !preferences.blockDuringFocus })}
               style={{ position: 'relative', overflow: 'hidden', marginTop: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: radii.panel, paddingHorizontal: 15, paddingVertical: 13 }}
             >
-              <GlassSurface pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radii.panel }} />
+              <GlassSurface pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radii.panel, elevation: 0, shadowOpacity: 0 }} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
                 <ShieldCheck color={preferences.blockDuringFocus ? colors.ember[400] : colors.neutral[500]} size={18} />
                 <View>
@@ -374,8 +390,9 @@ export default function FocusScreen() {
                     accessibilityLabel={endLocked ? 'End session locked until the timer finishes' : 'End focus session'}
                     disabled={endLocked}
                     onPress={endFocus}
-                    style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', backgroundColor: 'rgba(255,255,255,0.04)', opacity: endLocked ? 0.45 : 1 }}
+                    style={{ position: 'relative', overflow: 'hidden', width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24, opacity: endLocked ? 0.45 : 1 }}
                   >
+                    <GlassSurface pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 24, elevation: 0, shadowOpacity: 0 }} />
                     {endLocked ? <LockKeyhole color={colors.neutral[500]} size={16} /> : <Square color={colors.neutral[300]} size={16} />}
                   </Pressable>
                   <Pressable onPress={togglePause} style={{ width: 62, height: 62, alignItems: 'center', justifyContent: 'center', borderRadius: 31, backgroundColor: colors.ember[500] }}>

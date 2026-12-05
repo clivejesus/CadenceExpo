@@ -1,12 +1,12 @@
 import * as Notifications from 'expo-notifications';
-import Constants, { AppOwnership } from 'expo-constants';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 import { FocusSession, Preferences, Task } from '../types/domain';
 
 const REMINDER_CHANNEL = 'cadence-reminders';
 const REMINDER_MARKER = 'cadenceReminder';
 const USES_CUSTOM_ANDROID_CHANNEL =
-  Platform.OS === 'android' && Constants.appOwnership !== AppOwnership.Expo;
+  Platform.OS === 'android' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
 export type ReminderPermission = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 

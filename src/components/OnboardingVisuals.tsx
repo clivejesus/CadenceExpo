@@ -21,7 +21,7 @@ export function TimerOnboardingVisual() {
 
   return (
     <View style={{ width: TIMER_SIZE, height: TIMER_SIZE, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}>
-      <GlassSurface variant="glass" style={{ position: 'absolute', width: TIMER_SIZE, height: TIMER_SIZE, borderRadius: center }} />
+      <GlassSurface variant="glass" style={{ position: 'absolute', width: TIMER_SIZE, height: TIMER_SIZE, borderRadius: center, elevation: 0, shadowOpacity: 0 }} />
       <Svg width={TIMER_SIZE} height={TIMER_SIZE} style={{ position: 'absolute' }}>
         <Circle
           cx={center}

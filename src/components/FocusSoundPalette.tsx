@@ -97,6 +97,8 @@ export function FocusSoundPalette({
                         borderRadius: radii.control,
                         borderWidth: selected ? 1 : 0,
                         borderColor: selected ? sound.accent : 'transparent',
+                        elevation: 0,
+                        shadowOpacity: 0,
                       }}
                     />
                     {selected && (

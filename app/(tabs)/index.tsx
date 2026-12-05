@@ -193,7 +193,7 @@ export default function HomeScreen() {
             <View style={{ gap: 8 }}>
               {todaysTasks.map((task) => (
                 <Pressable key={task.id} onPress={() => startFocusOnTask(task.id)} style={{ position: 'relative', overflow: 'hidden', flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: radii.panel, paddingHorizontal: 13, paddingVertical: 12 }}>
-                  <GlassSurface pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radii.panel }} />
+                  <GlassSurface pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radii.panel, elevation: 0, shadowOpacity: 0 }} />
                   <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1, borderColor: colors.neutral[500] }} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text numberOfLines={1} style={{ color: colors.white, fontFamily: fonts.sans, fontSize: 12 }}>{task.title}</Text>

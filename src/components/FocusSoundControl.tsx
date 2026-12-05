@@ -74,7 +74,7 @@ export function FocusSoundControl({
             overflow: 'hidden',
           }}
         >
-          <GlassSurface pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radii.control }} />
+          <GlassSurface pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radii.control, elevation: 0, shadowOpacity: 0 }} />
           <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: `${selected.accent}30` }}>
             <SelectedIcon color={selected.accent} size={20} />
           </View>
