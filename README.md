@@ -13,6 +13,7 @@ reminders.
 - **PWA**: `vite-plugin-pwa` (Workbox service worker + manifest)
 - **Notifications**: self-hosted Web Push (VAPID) via Supabase Edge Functions + pg_cron
 - **Monitoring**: Sentry (client + edge functions)
+- **Product analytics**: PostHog Cloud (optional, autocapture and session replay disabled)
 
 ## Local development
 
@@ -24,6 +25,18 @@ npm run dev               # http://localhost:5173
 
 If `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` are unset, the app runs in
 local-only mode (no accounts, no sync).
+
+### PostHog analytics
+
+Create a PostHog Cloud project on the free plan, then set `POSTHOG_KEY` to
+its project key. The default host is PostHog US Cloud; for an EU project, set
+`POSTHOG_HOST=https://eu.i.posthog.com`. Analytics stays disabled when the
+project key is empty.
+
+The app records named page views and basic account, task, onboarding, and focus
+session events. Automatic click capture and session replay are disabled.
+Analytics events do not include names, email addresses, task text, invite codes,
+or other user-entered content.
 
 ### Scripts
 
@@ -146,8 +159,8 @@ party.
 ## Deploy
 
 The app is deployed on Vercel (SPA rewrites in `vercel.json`). Set the `VITE_*`
-variables, including `VITE_REVENUECAT_WEB_API_KEY`, in the Vercel project, then
-deploy.
+variables, including `VITE_REVENUECAT_WEB_API_KEY`, and (if enabled)
+`POSTHOG_KEY` and `POSTHOG_HOST`, in the Vercel project, then deploy.
 
 ## Architecture notes
 

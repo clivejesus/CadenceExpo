@@ -15,6 +15,7 @@ import { updateProfile as persistProfile } from '../db/repo';
 import { scheduleSync } from '../db/sync';
 import { hasChosenAvatar, markAppTourPending, markAvatarChosen } from '../utils/onboarding';
 import { sanitizeName, sanitizeText } from '../utils/sanitize';
+import { trackAnalyticsEvent } from '../lib/analytics';
 
 const HERO_IMAGE_URL = "/2db10ed4-907b-405f-a887-1dfb58489242.jpg";
 const HERO_BLUR_URL = "/hero-blur.jpg";
@@ -92,6 +93,7 @@ export function OnboardingFlow() {
     setAvatarError('');
     try {
       await persistProfile({ name, avatarUrl: selectedAvatar });
+      trackAnalyticsEvent('onboarding_completed');
       scheduleSync();
       markAppTourPending(user.id);
       markAvatarChosen(user.id);

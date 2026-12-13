@@ -7,6 +7,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { AppDataProvider } from './contexts/AppDataContext';
 import { SettingsProvider } from './contexts/SettingsContext';
 import { RequireAuth } from './components/auth/RequireAuth';
+import { AnalyticsTracker } from './components/AnalyticsTracker';
 import { AppLayout } from './components/layout/AppLayout';
 import { AppTourProvider } from './components/onboarding/AppTour';
 import { AuthPageSkeleton, OnboardingPageSkeleton, PageSkeleton } from './components/ui/LoadingSkeleton';
@@ -94,6 +95,7 @@ export function App() {
             <AppDataProvider>
               <div className="h-[100dvh] w-full overflow-hidden bg-ink-950">
                 <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <AnalyticsTracker />
               <AppTourProvider>
               <SentryRoutes>
                 <Route

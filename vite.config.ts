@@ -1,12 +1,19 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [
-    react(),
-    VitePWA({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+
+  return {
+    define: {
+      'import.meta.env.POSTHOG_KEY': JSON.stringify(env.POSTHOG_KEY || ''),
+      'import.meta.env.POSTHOG_HOST': JSON.stringify(env.POSTHOG_HOST || 'https://us.i.posthog.com')
+    },
+    plugins: [
+      react(),
+      VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
@@ -60,6 +67,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}']
       },
       devOptions: { enabled: true }
-    })
-  ]
+      })
+    ]
+  }
 })

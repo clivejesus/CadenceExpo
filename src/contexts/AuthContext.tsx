@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { User } from '@supabase/supabase-js';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { adoptLocalData, setSyncUserId, updateProfile } from '../db/repo';
@@ -8,6 +8,11 @@ import { detectTimezone } from '../utils/timezone';
 import { syncPushSubscription } from '../utils/push';
 import { consume, reset, formatRetry, AUTH_LIMIT } from '../utils/rateLimit';
 import { isValidEmail, sanitizeEmail, sanitizeName } from '../utils/sanitize';
+import {
+  identifyAnalyticsUser,
+  resetAnalyticsIdentity,
+  trackAnalyticsEvent
+} from '../lib/analytics';
 
 export interface AppUser {
   id: string;
@@ -62,9 +67,23 @@ async function applyUserSession(user: User): Promise<void> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const analyticsUserId = useRef<string | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(
     () => new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery'
   );
+
+  useEffect(() => {
+    if (user?.id) {
+      if (analyticsUserId.current && analyticsUserId.current !== user.id) {
+        resetAnalyticsIdentity();
+      }
+      identifyAnalyticsUser(user.id);
+      analyticsUserId.current = user.id;
+    } else if (analyticsUserId.current) {
+      resetAnalyticsIdentity();
+      analyticsUserId.current = null;
+    }
+  }, [user?.id]);
 
   useEffect(() => {
     let mounted = true;
@@ -133,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setRecoveryMode(false);
     reset('auth');
+    trackAnalyticsEvent('account_signed_in');
   };
 
   const signUp = async (email: string, password: string, name: string): Promise<{ needsConfirmation: boolean }> => {
@@ -169,7 +189,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.auth.signOut();
     }
     reset('auth');
-    return { needsConfirmation: !data.session || !data.user?.email_confirmed_at };
+    const needsConfirmation = !data.session || !data.user?.email_confirmed_at;
+    trackAnalyticsEvent('account_signup_submitted', { needs_email_confirmation: needsConfirmation });
+    return { needsConfirmation };
   };
 
   const resendConfirmation = async (email: string): Promise<void> => {
@@ -216,6 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async (): Promise<void> => {
     if (supabase) await supabase.auth.signOut();
+    trackAnalyticsEvent('account_signed_out');
     setRecoveryMode(false);
     setSyncUserId(null);
     setUser(null);

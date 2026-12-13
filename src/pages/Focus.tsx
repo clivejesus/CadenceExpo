@@ -12,6 +12,7 @@ import { PlaybackLevel } from '../types/sound';
 import { PlaybackStatus, setSoundLevel, startSound, stopSound } from '../utils/audio';
 import { hasPremiumAccess, FeatureKey } from '../utils/premium';
 import { setFocusSessionActive } from '../pwa';
+import { trackAnalyticsEvent } from '../lib/analytics';
 import {
   notifySessionStarted,
   notifySessionPaused,
@@ -170,6 +171,11 @@ export function Focus() {
     setSessionType('focus');
     setIsPaused(false);
     setPhase('running');
+    trackAnalyticsEvent('focus_session_started', {
+      planned_duration_minutes: minutes,
+      blocking_enabled: blockingEnabled,
+      resumed: resume > 0
+    });
     playSound(soundId, playbackLevel);
     notifySessionStarted(minutes, blockingEnabled);
   };
@@ -254,6 +260,11 @@ export function Focus() {
       }
       const durationSeconds = focusedSeconds;
       const minutes = Math.max(1, Math.round(durationSeconds / 60));
+      trackAnalyticsEvent('focus_session_completed', {
+        duration_minutes: minutes,
+        planned_duration_minutes: Math.round(targetSeconds / 60),
+        linked_to_task: Boolean(activeTaskId)
+      });
       logSession(durationSeconds, activeTaskId ?? undefined);
       setCompletedMinutes(minutes);
       startedAtRef.current = null;

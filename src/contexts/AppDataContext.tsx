@@ -9,6 +9,7 @@ import { Task, TaskEditInput } from '../types/task';
 import { FocusSession } from '../types/session';
 import { calculateCurrentStreak, todayFocusMinutes, weeklyFocusMinutes } from '../utils/streak';
 import { buildStats, GamificationStats, LevelInfo, BadgeStatus, todayGoalMinutes, goalMet } from '../utils/gamification';
+import { trackAnalyticsEvent } from '../lib/analytics';
 
 interface AppDataContextValue {
   tasks: Task[];
@@ -60,7 +61,10 @@ export function AppDataProvider({ children }: {children: ReactNode;}) {
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
 
   const handleAddTask = (task: Omit<Task, 'id' | 'completedPomodoros' | 'completed'>) => {
-    void addTask(task).then(() => scheduleSync());
+    void addTask(task).then((createdTask) => {
+      scheduleSync();
+      trackAnalyticsEvent('task_created', { estimated_sessions: createdTask.estimatedPomodoros });
+    });
   };
 
   const handleUpdateTask = (id: string, task: TaskEditInput) => {
