@@ -18,6 +18,7 @@ interface ModalProps {
   variant?: 'center' | 'sheet';
   dismissOnBackdrop?: boolean;
   contentClassName?: string;
+  onExitComplete?: () => void;
   children: ReactNode;
 }
 
@@ -50,6 +51,7 @@ export function Modal({
   variant = 'center',
   dismissOnBackdrop = true,
   contentClassName = '',
+  onExitComplete,
   children
 }: ModalProps) {
   const isSheet = variant === 'sheet';
@@ -172,7 +174,7 @@ export function Modal({
   );
 
   return createPortal(
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={onExitComplete}>
       {open && (
         <motion.div
           initial={{ opacity: 0 }}

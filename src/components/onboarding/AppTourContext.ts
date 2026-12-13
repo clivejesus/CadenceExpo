@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 interface AppTourContextValue {
   startAppTour: () => void;
   isTourActive: boolean;
+  setInstallPromptOpen: (open: boolean) => void;
 }
 
 export const AppTourContext = createContext<AppTourContextValue | null>(null);

@@ -66,6 +66,15 @@ export function AppTourProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [activeStep, setActiveStep] = useState<number | null>(null);
+  const [installPromptOpen, setInstallPromptOpen] = useState(() => {
+    if (new URLSearchParams(window.location.search).get('install') === '1') return true;
+    try {
+      return window.sessionStorage.getItem('cadence:install-after-signup') === '1';
+    } catch (error) {
+      console.warn('[pwa] could not read install intent:', error);
+      return false;
+    }
+  });
   const [spotlight, setSpotlight] = useState<Spotlight | null>(null);
   const [tooltipPosition, setTooltipPosition] = useState<TooltipPosition | null>(null);
   const returnPathRef = useRef('/app/home');
@@ -81,22 +90,27 @@ export function AppTourProvider({ children }: { children: ReactNode }) {
   }, [navigate]);
 
   const startAppTour = useCallback(() => {
-    if (!user) return;
+    if (!user || installPromptOpen || new URLSearchParams(location.search).get('install') === '1') return;
     beginTour(`${location.pathname}${location.search}`);
-  }, [beginTour, location.pathname, location.search, user]);
+  }, [beginTour, installPromptOpen, location.pathname, location.search, user]);
 
   useEffect(() => {
     if (!user) {
       autoStartedForRef.current = null;
       return;
     }
+    if (
+      !location.pathname.startsWith('/app')
+      || installPromptOpen
+      || new URLSearchParams(location.search).get('install') === '1'
+    ) return;
     if (autoStartedForRef.current === user.id) return;
     autoStartedForRef.current = user.id;
     const pending = consumePendingAppTour(user.id);
     if (pending && !hasCompletedAppTour(user.id)) {
       beginTour(`${location.pathname}${location.search}`);
     }
-  }, [beginTour, location.pathname, location.search, user]);
+  }, [beginTour, installPromptOpen, location.pathname, location.search, user]);
 
   const step = activeStep === null ? null : tourSteps[activeStep];
 
@@ -377,7 +391,11 @@ export function AppTourProvider({ children }: { children: ReactNode }) {
   ) : null;
 
   return (
-    <AppTourContext.Provider value={{ startAppTour, isTourActive: activeStep !== null }}>
+    <AppTourContext.Provider value={{
+      startAppTour,
+      isTourActive: activeStep !== null,
+      setInstallPromptOpen
+    }}>
       {children}
       {tourOverlay && createPortal(tourOverlay, document.body)}
     </AppTourContext.Provider>

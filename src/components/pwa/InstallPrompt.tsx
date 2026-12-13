@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DownloadIcon, ShareIcon } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { hasChosenAvatar } from '../../utils/onboarding';
+import { useAppTour } from '../onboarding/AppTourContext';
 import { Modal, ModalHeader } from '../ui/Modal';
 
 const INSTALL_INTENT_KEY = 'cadence:install-after-signup';
@@ -35,8 +36,10 @@ function clearInstallIntent(): void {
 
 export function InstallPrompt() {
   const { user } = useAuth();
+  const { setInstallPromptOpen } = useAppTour();
   const location = useLocation();
   const navigate = useNavigate();
+  const promptWasVisible = useRef(false);
   const [installRequested, setInstallRequested] = useState(() => {
     if (new URLSearchParams(window.location.search).get('install') === '1') return true;
     try {
@@ -122,8 +125,23 @@ export function InstallPrompt() {
   const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+  useEffect(() => {
+    if (installRequested && !installed) {
+      setInstallPromptOpen(true);
+    } else if (!promptWasVisible.current) {
+      setInstallPromptOpen(false);
+    }
+    if (showPrompt) promptWasVisible.current = true;
+  }, [installRequested, installed, setInstallPromptOpen, showPrompt]);
+
+  const handlePromptExit = () => {
+    if (showPrompt) return;
+    promptWasVisible.current = false;
+    setInstallPromptOpen(false);
+  };
+
   return (
-    <Modal open={showPrompt} onClose={closePrompt}>
+    <Modal open={showPrompt} onClose={closePrompt} onExitComplete={handlePromptExit}>
       <ModalHeader
         eyebrow="Take Kade with you"
         title="Make focus feel at home."

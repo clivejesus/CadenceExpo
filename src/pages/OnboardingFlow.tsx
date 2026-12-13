@@ -107,7 +107,7 @@ export function OnboardingFlow() {
 
   if (step === 0) {
     return (
-      <div className="relative flex min-h-[100dvh] w-full flex-col justify-end overflow-hidden bg-ink-950 md:flex-row md:justify-start">
+      <div className="relative flex min-h-[100dvh] w-full flex-col justify-end overflow-x-hidden overflow-y-auto bg-ink-950 md:flex-row md:justify-start">
         <div className="absolute inset-0 md:relative md:inset-auto md:h-[100dvh] md:w-[54%] md:flex-shrink-0">
         <motion.img
           initial={{ scale: 1.02, opacity: 0.9 }}
@@ -162,7 +162,7 @@ export function OnboardingFlow() {
     const idx = step - 1;
     const { Visual, title, subtitle } = features[idx];
     return (
-      <div className="relative w-full min-h-[100dvh] flex flex-col overflow-hidden bg-ink-950 px-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-5 sm:px-6">
+      <div className="relative w-full min-h-[100dvh] flex flex-col overflow-x-hidden overflow-y-auto bg-ink-950 px-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
           <motion.img
             initial={{ scale: 1.12 }}
@@ -239,7 +239,7 @@ export function OnboardingFlow() {
 
   if (step === 7) {
     return (
-      <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center bg-ink-950 px-5 py-8">
+      <div className="scroll-contain flex min-h-[100dvh] w-full flex-col items-center justify-start overflow-y-auto bg-ink-950 px-5 py-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
         <div className="w-full max-w-md">
           <div className="mb-7 text-center">
             <p className="font-display text-3xl tracking-tight text-white">Make it yours</p>

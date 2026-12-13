@@ -94,6 +94,7 @@ export function App() {
             <AppDataProvider>
               <div className="h-[100dvh] w-full overflow-hidden bg-ink-950">
                 <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <AppTourProvider>
               <SentryRoutes>
                 <Route
                   path="/"
@@ -139,9 +140,7 @@ export function App() {
                   path="/app"
                   element={
                     <RequireAuth>
-                      <AppTourProvider>
-                        <AppLayout />
-                      </AppTourProvider>
+                      <AppLayout />
                     </RequireAuth>
                   }>
                   <Route index element={<Navigate to="home" replace />} />
@@ -215,6 +214,7 @@ export function App() {
               <Suspense fallback={null}>
                 <InstallPrompt />
               </Suspense>
+              </AppTourProvider>
             </BrowserRouter>
             <Toaster
               position="top-center"
