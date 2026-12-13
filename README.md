@@ -62,6 +62,11 @@ Keep the `{{ .ConfirmationURL }}` placeholders intact. Set the Auth Site URL and
 allowed redirect URLs to the deployed Kade domain (for example,
 `https://app.cadencefocus.app`) so email links return users to the app.
 
+Before launch, enable **Confirm email** in Supabase under
+**Authentication → Providers → Email**. This is required so an account is usable
+only after the owner verifies the signup address. The app also shows resend
+confirmation actions and blocks unconfirmed sessions locally.
+
 | Migration | Purpose |
 | --- | --- |
 | `0001_init` | tasks / focus_sessions / preferences / profile + RLS |
@@ -76,6 +81,8 @@ allowed redirect URLs to the deployed Kade domain (for example,
 | `010_revenuecat` | RevenueCat subscription metadata and webhook event tracking |
 | `011_revenuecat_atomic_events` | atomically orders and applies RevenueCat webhook events |
 | `012_weekly_leaderboard` | opt-in aliases and private weekly aggregate rankings |
+| `013`–`020` | leagues, exact focus time, billing, push hardening, security hardening, and shared rooms |
+| `021_launch_hardening` | launch validation constraints and hot-path database indexes |
 
 The weekly leaderboard is opt-in and shows a chosen alias with capped weekly
 focus minutes only. Rankings reset Monday 00:00 UTC, with at most 120 minutes

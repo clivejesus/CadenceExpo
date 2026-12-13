@@ -97,11 +97,13 @@ async function pushOutbox(): Promise<void> {
       const table = remoteTableName(entry.table);
       if (entry.op === 'delete') {
         const keyCol = entry.table === 'preferences' || entry.table === 'profile' ? 'user_id' : 'id';
-        await supabase.from(table).delete().eq(keyCol, entry.entityId);
+        const { error } = await supabase.from(table).delete().eq(keyCol, entry.entityId);
+        if (error) throw error;
       } else {
         const payload = toRemotePayload(entry.table, entry.payload, uid);
         const onConflict = entry.table === 'preferences' || entry.table === 'profile' ? 'user_id' : 'id';
-        await supabase.from(table).upsert(payload, { onConflict });
+        const { error } = await supabase.from(table).upsert(payload, { onConflict });
+        if (error) throw error;
       }
       await db.syncQueue.delete(entry.id!);
     } catch (err) {

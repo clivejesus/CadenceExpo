@@ -20,12 +20,13 @@ interface AuthScreenProps {
 const HERO_IMAGE_URL = "/2db10ed4-907b-405f-a887-1dfb58489242.jpg";
 
 export function AuthScreen({ onSuccess, onBack, initialMode = 'signin' }: AuthScreenProps) {
-  const { signIn, signUp, requestPasswordReset, updatePassword, recoveryMode } = useAuth();
+  const { signIn, signUp, resendConfirmation, requestPasswordReset, updatePassword, recoveryMode } = useAuth();
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'reset'>(recoveryMode ? 'reset' : initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [acceptedPolicies, setAcceptedPolicies] = useState(false);
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState('');
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -70,13 +71,21 @@ export function AuthScreen({ onSuccess, onBack, initialMode = 'signin' }: AuthSc
         }
         const { needsConfirmation } = await signUp(cleanEmail, password, cleanName);
         if (needsConfirmation) {
+          setPendingConfirmationEmail(cleanEmail);
           setNotice(`We sent a confirmation link to ${cleanEmail}. Confirm it, then sign in.`);
           setMode('signin');
           setPassword('');
           return;
         }
       } else {
-        await signIn(cleanEmail, password);
+        try {
+          await signIn(cleanEmail, password);
+        } catch (signInError) {
+          if (signInError instanceof Error && signInError.message.includes('confirm your email')) {
+            setPendingConfirmationEmail(cleanEmail);
+          }
+          throw signInError;
+        }
       }
       onSuccess();
     } catch (err) {
@@ -91,6 +100,21 @@ export function AuthScreen({ onSuccess, onBack, initialMode = 'signin' }: AuthSc
     setAcceptedPolicies(false);
     setError(null);
     setNotice(null);
+  };
+
+  const resendConfirmationEmail = async () => {
+    if (!pendingConfirmationEmail) return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await resendConfirmation(pendingConfirmationEmail);
+      setNotice(`A new confirmation link was sent to ${pendingConfirmationEmail}.`);
+    } catch (resendError) {
+      setError(resendError instanceof Error ? resendError.message : 'Could not resend the confirmation email.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const showPassword = mode === 'signin' || mode === 'signup' || mode === 'reset';
@@ -162,7 +186,12 @@ export function AuthScreen({ onSuccess, onBack, initialMode = 'signin' }: AuthSc
                   <button
                     key={m}
                     type="button"
-                    onClick={toggleMode}
+                    onClick={() => {
+                      setMode(m);
+                      setAcceptedPolicies(false);
+                      setError(null);
+                      setNotice(null);
+                    }}
                     aria-pressed={mode === m}
                     className={`flex-1 rounded-full py-3 text-sm font-semibold transition-all active:scale-95 ${
                       mode === m ? 'bg-white text-ink-950' : 'text-neutral-300'
@@ -225,10 +254,10 @@ export function AuthScreen({ onSuccess, onBack, initialMode = 'signin' }: AuthSc
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       required
-                      minLength={mode === 'signin' ? 1 : 6}
+                      minLength={mode === 'signin' ? 1 : 12}
                       maxLength={72}
                       autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                      placeholder={mode === 'signin' ? 'Your password' : 'At least 6 characters'}
+                      placeholder={mode === 'signin' ? 'Your password' : '12+ characters'}
                       className="w-full bg-transparent text-sm text-white placeholder:text-neutral-600 focus:outline-none"
                     />
                   </div>
@@ -280,6 +309,15 @@ export function AuthScreen({ onSuccess, onBack, initialMode = 'signin' }: AuthSc
                   className="rounded-xl bg-emerald-500/10 px-3.5 py-2.5 text-xs leading-5 text-emerald-400">
                   {notice}
                 </motion.p>
+              )}
+              {pendingConfirmationEmail && (
+                <button
+                  type="button"
+                  onClick={() => void resendConfirmationEmail()}
+                  disabled={busy}
+                  className="w-full rounded-xl border border-white/10 px-3.5 py-2.5 text-xs font-semibold text-neutral-300 transition-colors hover:border-white/20 hover:text-white disabled:opacity-60">
+                  Resend confirmation email
+                </button>
               )}
 
               <button

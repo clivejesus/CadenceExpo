@@ -13,6 +13,7 @@ export interface AppUser {
   id: string;
   email: string;
   name: string;
+  emailConfirmed: boolean;
 }
 
 interface AuthContextValue {
@@ -21,6 +22,7 @@ interface AuthContextValue {
   isConfigured: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string) => Promise<{ needsConfirmation: boolean }>;
+  resendConfirmation: (email: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   recoveryMode: boolean;
@@ -34,11 +36,16 @@ function toAppUser(user: User): AppUser {
   return {
     id: user.id,
     email: user.email ?? '',
-    name: metaName
+    name: metaName,
+    emailConfirmed: Boolean(user.email_confirmed_at)
   };
 }
 
 async function applyUserSession(user: User): Promise<void> {
+  if (!user.email_confirmed_at) {
+    await supabase?.auth.signOut();
+    return;
+  }
   await seedIfEmpty();
   setSyncUserId(user.id);
   await adoptLocalData(user.id);
@@ -118,8 +125,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!limit.allowed) {
       throw new Error(`Too many attempts. Please wait ${formatRetry(limit.retryAfterMs)} and try again.`);
     }
-    const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
     if (error) throw error;
+    if (!data.user?.email_confirmed_at) {
+      await supabase.auth.signOut();
+      throw new Error('Please confirm your email before signing in.');
+    }
     setRecoveryMode(false);
     reset('auth');
   };
@@ -128,8 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) throw new Error('Supabase isn’t configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env to enable accounts.');
     const cleanEmail = sanitizeEmail(email);
     const cleanName = sanitizeName(name, 60);
-    if (!isValidEmail(cleanEmail) || !cleanName || password.length < 6 || password.length > 72) {
-      throw new Error('Enter a valid email, a name, and a password between 6 and 72 characters.');
+    if (!isValidEmail(cleanEmail) || !cleanName || password.length < 12 || password.length > 72) {
+      throw new Error('Enter a valid email, a name, and a password between 12 and 72 characters.');
     }
     const limit = consume('auth', AUTH_LIMIT);
     if (!limit.allowed) {
@@ -152,11 +163,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
     if (error) throw error;
-    if (data.user && data.session) {
+    if (data.user && data.session && data.user.email_confirmed_at) {
       await applyUserSession(data.user);
+    } else if (data.user && data.session) {
+      await supabase.auth.signOut();
     }
     reset('auth');
-    return { needsConfirmation: !data.session };
+    return { needsConfirmation: !data.session || !data.user?.email_confirmed_at };
+  };
+
+  const resendConfirmation = async (email: string): Promise<void> => {
+    if (!supabase) throw new Error('Supabase isn’t configured yet.');
+    const cleanEmail = sanitizeEmail(email);
+    if (!isValidEmail(cleanEmail)) throw new Error('Please enter a valid email address.');
+    const limit = consume('auth', AUTH_LIMIT);
+    if (!limit.allowed) {
+      throw new Error(`Too many attempts. Please wait ${formatRetry(limit.retryAfterMs)} and try again.`);
+    }
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: cleanEmail,
+      options: { emailRedirectTo: new URL('/signup', window.location.origin).toString() }
+    });
+    if (error) throw error;
   };
 
   const requestPasswordReset = async (email: string): Promise<void> => {
@@ -175,8 +204,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updatePassword = async (password: string): Promise<void> => {
     if (!supabase) throw new Error('Supabase isn’t configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env to enable accounts.');
-    if (password.length < 6 || password.length > 72) {
-      throw new Error('Your password must be between 6 and 72 characters.');
+    if (password.length < 12 || password.length > 72) {
+      throw new Error('Your password must be between 12 and 72 characters.');
     }
     const { error } = await supabase.auth.updateUser({ password });
     if (error) throw error;
@@ -198,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isConfigured: isSupabaseConfigured,
     signIn,
     signUp,
+    resendConfirmation,
     requestPasswordReset,
     updatePassword,
     recoveryMode,

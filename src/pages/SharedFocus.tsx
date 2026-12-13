@@ -60,6 +60,7 @@ export function SharedFocus() {
   const completionPendingRef = useRef(false);
   const completionRecordedRef = useRef(false);
   const displayName = profile.name || user?.name || 'Focus buddy';
+  const sessionId = session?.id ?? null;
 
   const reloadRoom = useCallback(async (roomId: string) => {
     try {
@@ -99,20 +100,20 @@ export function SharedFocus() {
   }, [inviteCode, user, displayName, profile.avatarUrl, reloadRoom]);
 
   useEffect(() => {
-    if (!session) return;
+    if (!sessionId) return;
     const unsubscribe = subscribeToSharedFocusSession(
-      session.id,
-      () => void reloadRoom(session.id),
+      sessionId,
+      () => void reloadRoom(sessionId),
       setError
     );
     const heartbeat = () => {
-      void heartbeatSharedFocusSession(session.id).catch((heartbeatError: unknown) => {
+      void heartbeatSharedFocusSession(sessionId).catch((heartbeatError: unknown) => {
         setError(heartbeatError instanceof Error ? heartbeatError.message : 'Could not refresh room presence.');
       });
     };
     heartbeat();
     const heartbeatTimer = window.setInterval(heartbeat, 20000);
-    const refreshTimer = window.setInterval(() => void reloadRoom(session.id), 30000);
+    const refreshTimer = window.setInterval(() => void reloadRoom(sessionId), 30000);
     const onFocus = () => heartbeat();
     window.addEventListener('focus', onFocus);
     return () => {
@@ -121,7 +122,7 @@ export function SharedFocus() {
       window.clearInterval(refreshTimer);
       window.removeEventListener('focus', onFocus);
     };
-  }, [session?.id, reloadRoom]);
+  }, [sessionId, reloadRoom]);
 
   useEffect(() => {
     if (!session) return;

@@ -19,6 +19,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
 
   if (!user) return <Navigate to={signInPath} replace />;
+  if (!user.emailConfirmed) return <Navigate to="/signup" replace />;
   if (!hasChosenAvatar(user.id)) return <Navigate to={signInPath} replace />;
 
   return <>{children}</>;
