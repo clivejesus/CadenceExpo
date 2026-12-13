@@ -129,19 +129,29 @@ export function OnboardingFlow() {
           <p className="mb-5 text-[10px] font-semibold uppercase tracking-[0.24em] text-ember-300/90 md:mb-7">
             A calmer way to focus
           </p>
-          <motion.p
+          <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.5, ease: 'easeOut' }}
-            className="font-display italic text-5xl tracking-tight text-white sm:text-6xl md:text-7xl">
-            Kade
-          </motion.p>
+            role="img"
+            aria-label="Kade"
+            className="flex items-center justify-start md:justify-start">
+            <img
+              src="/icons/icon-512.png"
+              alt=""
+              aria-hidden="true"
+              className="h-14 w-14 object-contain sm:h-16 sm:w-16 md:h-[72px] md:w-[72px]"
+            />
+            <span aria-hidden="true" className="-ml-1 font-display text-5xl italic leading-none tracking-tight text-white sm:text-6xl md:text-7xl">
+              ade
+            </span>
+          </motion.div>
           <motion.p
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4, duration: 0.5, ease: 'easeOut' }}
             className="mt-3 text-sm text-neutral-300 sm:text-base md:mt-4 md:text-lg">
-            Your rhythm. Your focus.
+            Turn study plans into focused sessions.
           </motion.p>
           <motion.button
             initial={{ opacity: 0, y: 16 }}

@@ -70,7 +70,6 @@ export function DesktopNav() {
     <aside className="glass-inset hidden h-full w-56 flex-shrink-0 flex-col border-r border-white/[0.06] bg-ink-950/70 px-4 py-6 md:flex lg:w-64">
       <div className="px-3">
         <p className="font-display text-2xl italic tracking-tight text-white">Kade</p>
-        <p className="mt-1 text-xs text-neutral-500">Your rhythm. Your focus.</p>
       </div>
       <nav aria-label="Primary" className="mt-10 flex flex-1 flex-col gap-2">
         {navItems.map(({ to, label, icon: Icon }) => (
