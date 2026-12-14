@@ -135,7 +135,7 @@ export function OnboardingFlow() {
             transition={{ delay: 0.2, duration: 0.5, ease: 'easeOut' }}
             role="img"
             aria-label="Kade"
-            className="flex items-center justify-start md:justify-start">
+            className="flex items-center justify-center">
             <img
               src="/icons/icon-512.png"
               alt=""
