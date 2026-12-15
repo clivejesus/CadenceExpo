@@ -135,14 +135,14 @@ export function OnboardingFlow() {
             transition={{ delay: 0.2, duration: 0.5, ease: 'easeOut' }}
             role="img"
             aria-label="Kade"
-            className="flex items-center justify-center">
+            className="flex items-center justify-center gap-0.5">
             <img
               src="/icons/icon-512.png"
               alt=""
               aria-hidden="true"
               className="h-14 w-14 object-contain sm:h-16 sm:w-16 md:h-[72px] md:w-[72px]"
             />
-            <span aria-hidden="true" className="-ml-1 font-display text-5xl italic leading-none tracking-tight text-white sm:text-6xl md:text-7xl">
+            <span aria-hidden="true" className="font-sans text-5xl font-bold leading-none tracking-tight text-white sm:text-6xl md:text-7xl">
               ade
             </span>
           </motion.div>
