@@ -7,7 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { formatMinutes } from "../utils/time";
 import { notifySupport } from "../utils/notify";
 import { notifyError } from "../utils/notify";
-import { enablePush, disablePush, pushSupported } from "../utils/push";
+import { enablePush, disablePush, pushSupported, isNativePushPlatform, notificationPermission } from "../utils/push";
 import { SettingRow } from "../components/profile/SettingRow";
 import { ToggleSwitch } from "../components/profile/ToggleSwitch";
 import { EditProfileSheet } from "../components/profile/EditProfileSheet";
@@ -80,7 +80,7 @@ export function Profile() {
 
   const handleSignOut = async () => {
     try {
-      await disablePush();
+      if (user) await disablePush(user.id);
     } catch (error) {
       notifyError('Could not disable notifications', error instanceof Error ? error.message : 'Please try again before signing out.');
       return;
@@ -251,12 +251,18 @@ export function Profile() {
             onClick={() => void handleEnableDeviceNotifications()}
             className="mt-2.5 w-full rounded-2xl border border-ember-500/30 bg-ember-500/10 px-4 py-3 text-left text-xs text-ember-200 transition-all active:scale-[0.99]">
             <span className="font-semibold text-ember-300">
-              {Notification.permission === 'granted' ? 'Sync notifications for this device' : 'Turn on notifications for this device'}
+              {isNativePushPlatform()
+                ? 'Register this device for notifications'
+                : notificationPermission() === 'granted'
+                  ? 'Sync notifications for this device'
+                  : 'Turn on notifications for this device'}
             </span>
             <span className="mt-0.5 block text-ember-200/70">
-              {Notification.permission === 'granted'
-                ? 'Re-register this device so scheduled reminders can reach it.'
-                : 'Reminders only arrive when notifications are allowed and Kade is installed.'}
+              {isNativePushPlatform()
+                ? 'Allow push notifications so scheduled reminders can reach this device.'
+                : notificationPermission() === 'granted'
+                  ? 'Re-register this device so scheduled reminders can reach it.'
+                  : 'Reminders only arrive when notifications are allowed and Kade is installed.'}
             </span>
           </button>
         )}

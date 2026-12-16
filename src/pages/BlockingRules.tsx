@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckIcon, CalendarClockIcon, ChevronLeftIcon, GlobeIcon, LockIcon, PlusIcon, ShieldCheckIcon, SmartphoneIcon, CrownIcon, XIcon } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
@@ -9,6 +9,14 @@ import { sanitizeDomains } from '../utils/sanitize';
 import { ToggleSwitch } from '../components/profile/ToggleSwitch';
 import { UpgradeSheet } from '../components/premium/UpgradeSheet';
 import { Modal, ModalHeader } from '../components/ui/Modal';
+import {
+  getNativeBlockingStatus,
+  isNativeBlockingPlatform,
+  requestNativeBlockingPermissions,
+  selectNativeBlockedApps,
+  setNativeBlockingRules,
+  NativeBlockingStatus
+} from '../lib/nativeBlocking';
 
 const dayLabels = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 const kindOptions: { kind: BlockingRuleKind; label: string; icon: typeof SmartphoneIcon }[] = [
@@ -49,8 +57,31 @@ export function BlockingRules() {
   const rules = preferences.blockingRules;
   const [editing, setEditing] = useState<BlockingRule | null>(null);
   const [upgrade, setUpgrade] = useState<FeatureKey | null>(null);
+  const [nativeStatus, setNativeStatus] = useState<NativeBlockingStatus | null>(null);
 
-  const persist = (next: BlockingRule[]) => updatePreference('blockingRules', next);
+  const persist = (next: BlockingRule[]) => {
+    updatePreference('blockingRules', next);
+    void setNativeBlockingRules(next);
+  };
+
+  useEffect(() => {
+    if (!isNativeBlockingPlatform()) return;
+    void getNativeBlockingStatus().then(setNativeStatus).catch(() => undefined);
+  }, []);
+
+  const refreshNativeStatus = () => {
+    void getNativeBlockingStatus().then(setNativeStatus).catch(() => undefined);
+  };
+
+  const requestNativePermissions = async () => {
+    const status = await requestNativeBlockingPermissions();
+    setNativeStatus(status);
+  };
+
+  const selectNativeApps = async () => {
+    await selectNativeBlockedApps();
+    refreshNativeStatus();
+  };
 
   const toggleRule = (id: string) => {
     persist(rules.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r)));
@@ -74,6 +105,32 @@ export function BlockingRules() {
         <p className="mt-2 text-sm text-neutral-400">
           Kade can't close other apps for you — but it can remind you what you chose to avoid, by app, schedule, or website.
         </p>
+
+        {nativeStatus?.available &&
+          <div className="glass mt-4 flex items-center gap-3 rounded-2xl px-4 py-3">
+            <ShieldCheckIcon className={`h-5 w-5 flex-shrink-0 ${nativeStatus.authorized ? 'text-ember-400' : 'text-neutral-400'}`} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-white">{nativeStatus.authorized ? 'Native blocking ready' : 'Native permission required'}</p>
+              <p className="mt-0.5 text-[11px] leading-4 text-neutral-400">{nativeStatus.message}</p>
+            </div>
+            {!nativeStatus.authorized &&
+              <button
+                type="button"
+                onClick={() => void requestNativePermissions()}
+                className="rounded-full bg-ember-500 px-3 py-2 text-[11px] font-bold text-ink-950">
+                Enable
+              </button>
+            }
+            {nativeStatus.authorized &&
+              <button
+                type="button"
+                onClick={() => void selectNativeApps()}
+                className="rounded-full bg-white/10 px-3 py-2 text-[11px] font-semibold text-white">
+                Choose
+              </button>
+            }
+          </div>
+        }
 
         <section className="mt-6 lg:mt-8">
           <div className="flex items-center justify-between mb-3">

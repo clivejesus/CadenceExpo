@@ -14,6 +14,12 @@ import { hasPremiumAccess, FeatureKey } from '../utils/premium';
 import { setFocusSessionActive } from '../pwa';
 import { trackAnalyticsEvent } from '../lib/analytics';
 import {
+  endNativeBlocking,
+  pauseNativeBlocking,
+  resumeNativeBlocking,
+  startNativeBlocking
+} from '../lib/nativeBlocking';
+import {
   notifySessionStarted,
   notifySessionPaused,
   notifySessionResumed,
@@ -178,9 +184,11 @@ export function Focus() {
     });
     playSound(soundId, playbackLevel);
     notifySessionStarted(minutes, blockingEnabled);
+    if (blockingEnabled) void startNativeBlocking(preferences.blockingRules);
   };
 
   const startBreak = () => {
+    void endNativeBlocking();
     stopSound();
     setSoundPlaying(false);
     setSoundStatusText(null);
@@ -201,10 +209,12 @@ export function Focus() {
       pausedTotalRef.current += now - (pauseStartedAtRef.current ?? now);
       pauseStartedAtRef.current = null;
       if (sessionType === 'focus') notifySessionResumed();
+      if (sessionType === 'focus' && blockingEnabled) void resumeNativeBlocking(preferences.blockingRules);
     } else {
       pauseStartedAtRef.current = now;
       setElapsedSeconds(computeElapsed());
       if (sessionType === 'focus') notifySessionPaused();
+      if (sessionType === 'focus' && blockingEnabled) void pauseNativeBlocking();
     }
     setIsPaused(!isPaused);
   };
@@ -234,6 +244,7 @@ export function Focus() {
   };
 
   const endSession = () => {
+    void endNativeBlocking();
     if (sessionType === 'break') {
       stopSound();
       setSoundPlaying(false);

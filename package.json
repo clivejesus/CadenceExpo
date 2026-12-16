@@ -7,9 +7,18 @@
     "dev": "npx vite",
     "build": "npx vite build",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
-    "preview": "npx vite preview"
+    "preview": "npx vite preview",
+    "android": "npm run build && npx cap sync android && npx cap open android",
+    "ios": "npm run build && npx cap sync ios && npx cap open ios",
+    "native:sync": "npm run build && npx cap sync"
   },
   "dependencies": {
+    "@capacitor-firebase/messaging": "^9.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.0",
     "@dicebear/adventurer": "^9.4.2",
     "@dicebear/core": "^9.4.3",
     "@emotion/react": "^11.13.3",

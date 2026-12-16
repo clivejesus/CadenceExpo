@@ -2,6 +2,7 @@ import "npm:@sentry/deno/import";
 import * as Sentry from "npm:@sentry/deno";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+import { FirebaseMessagingError, sendFirebaseMessage } from "../_shared/firebase-messaging.ts";
 
 Sentry.init({ dsn: Deno.env.get("SENTRY_DSN") ?? "" });
 
@@ -26,6 +27,11 @@ const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
 const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
 const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "mailto:support@kadestudy.cc";
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
+const FIREBASE_CONFIGURED = Boolean(
+  Deno.env.get("FIREBASE_PROJECT_ID") &&
+  Deno.env.get("FIREBASE_CLIENT_EMAIL") &&
+  Deno.env.get("FIREBASE_PRIVATE_KEY")
+);
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL") ?? "",
@@ -39,6 +45,12 @@ type PushSubscriptionRow = {
   endpoint: string;
   p256dh: string;
   auth: string;
+};
+type NativePushTokenRow = {
+  id: string;
+  user_id: string;
+  token: string;
+  platform: "android" | "ios";
 };
 
 // Sliding-window limiter backed by public.check_rate_limit (migration 009).
@@ -72,11 +84,6 @@ async function sendToSubscriptions(
   subs: PushSubscriptionRow[],
   payload: { title: string; body: string; url?: string; tag?: string }
 ): Promise<{ sent: number; pruned: number }> {
-  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
-    throw new Error("VAPID keys not configured");
-  }
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
-
   let sent = 0;
   let pruned = 0;
   const staleIds: string[] = [];
@@ -111,6 +118,38 @@ async function sendToSubscriptions(
   }
 
   return { sent, pruned };
+}
+
+async function sendToNativeTokens(
+  tokens: NativePushTokenRow[],
+  payload: { title: string; body: string; url?: string; tag?: string },
+): Promise<{ sent: number; failed: number; pruned: number; skipped: number }> {
+  let sent = 0;
+  let failed = 0;
+  if (!FIREBASE_CONFIGURED) {
+    return { sent, failed, pruned: 0, skipped: tokens.length };
+  }
+  const staleIds: string[] = [];
+  await Promise.all(tokens.map(async (device) => {
+    try {
+      await sendFirebaseMessage(device.token, device.platform, payload);
+      sent += 1;
+    } catch (error) {
+      if (error instanceof FirebaseMessagingError && error.unregistered) {
+        staleIds.push(device.id);
+      } else {
+        failed += 1;
+        console.error("[send-push] native delivery failed:", error);
+      }
+    }
+  }));
+  if (staleIds.length > 0) {
+    const { error } = await supabase.from("native_push_tokens").delete().in("id", staleIds);
+    if (error) {
+      console.error("[send-push] failed to remove stale native tokens:", error);
+    }
+  }
+  return { sent, failed, pruned: staleIds.length, skipped: 0 };
 }
 
 Deno.serve(async (req: Request) => {
@@ -156,24 +195,49 @@ Deno.serve(async (req: Request) => {
   const url = typeof body.url === "string" && /^\/[^\s]*$/.test(body.url) ? body.url : "/";
   const tag = typeof body.tag === "string" ? body.tag.slice(0, 60) : undefined;
 
-  const { data, error } = await supabase
-    .from("push_subscriptions")
-    .select("id, user_id, endpoint, p256dh, auth")
-    .eq("user_id", body.userId);
-
-  if (error) {
-    console.error("[send-push] load subscriptions failed:", error);
+  const [
+    { data: subscriptions, error: subscriptionsError },
+    { data: nativeTokens, error: nativeTokensError },
+  ] = await Promise.all([
+    supabase
+      .from("push_subscriptions")
+      .select("id, user_id, endpoint, p256dh, auth")
+      .eq("user_id", body.userId),
+    supabase
+      .from("native_push_tokens")
+      .select("id, user_id, token, platform")
+      .eq("user_id", body.userId),
+  ]);
+  if (subscriptionsError || nativeTokensError) {
+    console.error("[send-push] load subscriptions failed:", { subscriptionsError, nativeTokensError });
     return err("Failed to load subscriptions", 500);
   }
 
+  if ((subscriptions?.length ?? 0) > 0) {
+    if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return err("VAPID keys not configured", 503);
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  }
+  if ((nativeTokens?.length ?? 0) > 0 && !FIREBASE_CONFIGURED) {
+    console.error("[send-push] Firebase service account not configured; skipping native devices");
+  }
+
   try {
-    const result = await sendToSubscriptions((data ?? []) as PushSubscriptionRow[], {
+    const payload = {
       title,
       body: message,
       url,
       tag,
+    };
+    const webResult = subscriptions?.length
+      ? await sendToSubscriptions(subscriptions as PushSubscriptionRow[], payload)
+      : { sent: 0, pruned: 0 };
+    const nativeResult = await sendToNativeTokens((nativeTokens ?? []) as NativePushTokenRow[], payload);
+    return json({
+      sent: webResult.sent + nativeResult.sent,
+      failed: nativeResult.failed,
+      pruned: webResult.pruned + nativeResult.pruned,
+      nativeSkipped: nativeResult.skipped,
     });
-    return json(result);
   } catch (e) {
     console.error("[send-push] send failed:", e);
     return err("Failed to send", 502);

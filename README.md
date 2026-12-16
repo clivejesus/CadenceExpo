@@ -155,6 +155,39 @@ party.
 4. **iOS**: Web Push requires iOS 16.4+, the app **installed to the home screen**,
    and permission granted from a tap. Android/Chrome works from the browser tab.
 
+## Native push notifications (Android and iOS)
+
+Native apps use Firebase Cloud Messaging (FCM); browser/PWA installs continue to
+use the Web Push flow above.
+
+1. Create Android and iOS apps in the same Firebase project. Use
+   `app.cadence.focus` as each app's application/bundle ID.
+2. Download `google-services.json` to `android/app/`. Download
+   `GoogleService-Info.plist` to `ios/App/App/` and add it to the App target's
+   **Copy Bundle Resources** in Xcode. These Firebase config files are ignored
+   by Git.
+3. In the Apple Developer account, enable Push Notifications for the iOS App ID
+   and upload an APNs authentication key under Firebase Project Settings →
+   Cloud Messaging. Debug signing uses the development APNs environment;
+   Release signing uses production.
+4. Apply `supabase/migrations/022_native_push.sql`. Create a Firebase service
+   account with permission to send FCM messages, then set the following
+   Supabase Edge Function secrets (the private key stays server-side):
+
+   ```sh
+   supabase secrets set \
+     FIREBASE_PROJECT_ID=your-project-id \
+     FIREBASE_CLIENT_EMAIL=service-account@your-project-id.iam.gserviceaccount.com \
+     FIREBASE_PRIVATE_KEY='-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n'
+   ```
+
+5. Deploy `dispatch-reminders` and `send-push`. Users enable notifications in
+   **Profile → Notifications**; the native FCM token is attached to their
+   account and receives the same scheduled reminders as Web Push.
+6. Sync and open the native projects with `npm run native:sync`, then
+   `npm run android` or `npm run ios`. iOS builds and simulator/device installs
+   require macOS, Xcode, Firebase/APNs setup, and a signing team.
+
 
 ## Deploy
 

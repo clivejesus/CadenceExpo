@@ -3,6 +3,7 @@ import * as Sentry from "npm:@sentry/deno";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 import { isAllowedPushEndpoint } from "./push-endpoint.ts";
+import { FirebaseMessagingError, sendFirebaseMessage } from "../_shared/firebase-messaging.ts";
 
 Sentry.init({ dsn: Deno.env.get("SENTRY_DSN") ?? "" });
 
@@ -27,6 +28,11 @@ const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
 const VAPID_PRIVATE_KEY = Deno.env.get("VAPID_PRIVATE_KEY") ?? "";
 const VAPID_SUBJECT = Deno.env.get("VAPID_SUBJECT") ?? "mailto:support@kadestudy.cc";
 const CRON_SECRET = Deno.env.get("CRON_SECRET") ?? "";
+const FIREBASE_CONFIGURED = Boolean(
+  Deno.env.get("FIREBASE_PROJECT_ID") &&
+  Deno.env.get("FIREBASE_CLIENT_EMAIL") &&
+  Deno.env.get("FIREBASE_PRIVATE_KEY")
+);
 
 // Fixed reminder schedule (local time, hour of day).
 const SESSION_REMINDER_HOUR = 16; // 4pm — study nudge
@@ -40,6 +46,7 @@ const supabase = createClient(
 );
 
 type SubRow = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
+type NativeTokenRow = { id: string; user_id: string; token: string; platform: "android" | "ios" };
 
 function localHour(timezone: string): number | null {
   if (!timezone) return null;
@@ -69,11 +76,17 @@ function localDateKey(timezone: string): string {
   }
 }
 
-async function sendTo(subs: SubRow[], payload: { title: string; body: string; url?: string; tag?: string }) {
+async function sendTo(
+  subs: SubRow[],
+  nativeTokens: NativeTokenRow[],
+  payload: { title: string; body: string; url?: string; tag?: string },
+) {
   let sent = 0;
   let failed = 0;
+  let nativeSkipped = 0;
   let rejected = 0;
   const subscriptionIdsToRemove: string[] = [];
+  const nativeTokenIdsToRemove: string[] = [];
   await Promise.all(
     subs.map(async (sub) => {
       if (!isAllowedPushEndpoint(sub.endpoint)) {
@@ -104,6 +117,25 @@ async function sendTo(subs: SubRow[], payload: { title: string; body: string; ur
       }
     })
   );
+  if (!FIREBASE_CONFIGURED) {
+    nativeSkipped = nativeTokens.length;
+  } else {
+    await Promise.all(
+      nativeTokens.map(async (device) => {
+        try {
+          await sendFirebaseMessage(device.token, device.platform, payload);
+          sent += 1;
+        } catch (error) {
+          if (error instanceof FirebaseMessagingError && error.unregistered) {
+            nativeTokenIdsToRemove.push(device.id);
+          } else {
+            failed += 1;
+            console.error("[dispatch-reminders] native delivery failed:", error);
+          }
+        }
+      })
+    );
+  }
   if (rejected > 0) {
     console.error(`[dispatch-reminders] rejected ${rejected} untrusted push endpoint(s)`);
   }
@@ -113,7 +145,13 @@ async function sendTo(subs: SubRow[], payload: { title: string; body: string; ur
       console.error("[dispatch-reminders] failed to prune unusable subscriptions:", error);
     }
   }
-  return { sent, failed };
+  if (nativeTokenIdsToRemove.length > 0) {
+    const { error } = await supabase.from("native_push_tokens").delete().in("id", nativeTokenIdsToRemove);
+    if (error) {
+      console.error("[dispatch-reminders] failed to prune unregistered native tokens:", error);
+    }
+  }
+  return { sent, failed, nativeSkipped };
 }
 
 Deno.serve(async (req: Request) => {
@@ -129,22 +167,35 @@ Deno.serve(async (req: Request) => {
     return err("Unauthorized", 401);
   }
 
-  if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
-    return err("VAPID keys not configured", 503);
-  }
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
-
-  const { data: subscriptions, error: subscriptionsError } = await supabase
-    .from("push_subscriptions")
-    .select("id, user_id, endpoint, p256dh, auth");
-
-  if (subscriptionsError) {
-    console.error("[dispatch-reminders] loading subscriptions failed:", subscriptionsError);
+  const [
+    { data: subscriptions, error: subscriptionsError },
+    { data: nativeTokens, error: nativeTokensError },
+  ] = await Promise.all([
+    supabase.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth"),
+    supabase.from("native_push_tokens").select("id, user_id, token, platform"),
+  ]);
+  if (subscriptionsError || nativeTokensError) {
+    console.error("[dispatch-reminders] loading subscriptions failed:", { subscriptionsError, nativeTokensError });
     return err("Query failed", 500);
   }
 
-  const userIds = [...new Set((subscriptions ?? []).map((sub) => sub.user_id))];
-  if (userIds.length === 0) return json({ dispatched: 0, date: new Date().toISOString().slice(0, 10) });
+  if ((subscriptions?.length ?? 0) > 0) {
+    if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
+      return err("VAPID keys not configured", 503);
+    }
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  }
+  if ((nativeTokens?.length ?? 0) > 0 && !FIREBASE_CONFIGURED) {
+    console.error("[dispatch-reminders] Firebase service account not configured; skipping native devices");
+  }
+
+  const userIds = [...new Set([
+    ...(subscriptions ?? []).map((sub) => sub.user_id),
+    ...(nativeTokens ?? []).map((token) => token.user_id),
+  ])];
+  if (userIds.length === 0) {
+    return json({ dispatched: 0, nativeSkipped: 0, date: new Date().toISOString().slice(0, 10) });
+  }
 
   const [{ data: preferences, error: preferencesError }, { data: profiles, error: profilesError }] =
     await Promise.all([
@@ -166,42 +217,42 @@ Deno.serve(async (req: Request) => {
     return err("Could not load user settings", 500);
   }
 
-  type Joined = SubRow & {
+  type UserSettings = {
     preferences: { session_reminders: boolean; task_reminders: boolean; daily_summary: boolean };
     profile: { timezone: string };
   };
 
   const preferenceByUser = new Map((preferences ?? []).map((row) => [row.user_id, row]));
   const profileByUser = new Map((profiles ?? []).map((row) => [row.user_id, row]));
-  const rows: Joined[] = (subscriptions ?? []).flatMap((sub) => {
-    const userPreferences = preferenceByUser.get(sub.user_id);
-    const userProfile = profileByUser.get(sub.user_id);
-    if (!userPreferences || !userProfile) return [];
-    return [{
-      ...sub,
-      preferences: {
-        session_reminders: userPreferences.session_reminders,
-        task_reminders: userPreferences.task_reminders,
-        daily_summary: userPreferences.daily_summary,
-      },
-      profile: { timezone: userProfile.timezone },
-    }];
-  });
-  let dispatched = 0;
-
-  // Group by user so we send at most one of each reminder per user.
-  const byUser = new Map<string, Joined[]>();
-  for (const row of rows) {
-    const list = byUser.get(row.user_id) ?? [];
-    list.push(row);
-    byUser.set(row.user_id, list);
+  const subscriptionsByUser = new Map<string, SubRow[]>();
+  for (const sub of (subscriptions ?? []) as SubRow[]) {
+    const rows = subscriptionsByUser.get(sub.user_id) ?? [];
+    rows.push(sub);
+    subscriptionsByUser.set(sub.user_id, rows);
   }
+  const nativeTokensByUser = new Map<string, NativeTokenRow[]>();
+  for (const token of (nativeTokens ?? []) as NativeTokenRow[]) {
+    const rows = nativeTokensByUser.get(token.user_id) ?? [];
+    rows.push(token);
+    nativeTokensByUser.set(token.user_id, rows);
+  }
+  let dispatched = 0;
+  let nativeSkipped = 0;
 
   const today = new Date().toISOString().slice(0, 10);
 
-  for (const [userId, subs] of byUser) {
-    const tz = subs[0].profile?.timezone ?? "";
-    const prefs = subs[0].preferences;
+  for (const userId of userIds) {
+    const userPreferences = preferenceByUser.get(userId);
+    const userProfile = profileByUser.get(userId);
+    const subs = subscriptionsByUser.get(userId) ?? [];
+    const devices = nativeTokensByUser.get(userId) ?? [];
+    if (!userPreferences || !userProfile) continue;
+    const tz = userProfile.timezone ?? "";
+    const prefs: UserSettings["preferences"] = {
+      session_reminders: userPreferences.session_reminders,
+      task_reminders: userPreferences.task_reminders,
+      daily_summary: userPreferences.daily_summary,
+    };
     const hour = localHour(tz);
     const dateKey = localDateKey(tz);
     if (hour === null) continue;
@@ -272,13 +323,14 @@ Deno.serve(async (req: Request) => {
           dueToday ? `${dueToday} due today` : "",
         ].filter(Boolean).join(" · ");
         const title = String(tasks[0].title ?? "").slice(0, 100);
-        const result = await sendTo(subs, {
+        const result = await sendTo(subs, devices, {
           title: "Tasks to do today",
           body: `${dueText}${title ? ` — first up: ${title}` : ""}`,
           url: "/app/planner",
           tag: `tasks-${dateKey}`,
         });
         dispatched += result.sent;
+        nativeSkipped += result.nativeSkipped;
         if (result.sent > 0 && result.failed === 0) {
           const { error } = await supabase.from("reminder_log").upsert(
             { user_id: userId, kind: "tasks", local_date: dateKey },
@@ -293,13 +345,14 @@ Deno.serve(async (req: Request) => {
     }
 
     if (sendSession) {
-      const result = await sendTo(subs, {
+      const result = await sendTo(subs, devices, {
         title: "Time to focus",
         body: "A short session now keeps your streak alive. Ready?",
         url: "/app/focus",
         tag: `session-${dateKey}`,
       });
       dispatched += result.sent;
+      nativeSkipped += result.nativeSkipped;
       if (result.sent > 0 && result.failed === 0) {
         const { error } = await supabase.from("reminder_log").upsert(
           { user_id: userId, kind: "session", local_date: dateKey },
@@ -316,13 +369,14 @@ Deno.serve(async (req: Request) => {
         (sum, session) => sum + Number(session.duration_minutes || 0),
         0,
       );
-      const result = await sendTo(subs, {
+      const result = await sendTo(subs, devices, {
         title: "Your day in focus",
         body: `You focused for ${totalMinutes} minutes across ${completedSessions.length} session${completedSessions.length === 1 ? "" : "s"}. Tap to see your day.`,
         url: "/app/insights",
         tag: `summary-${dateKey}`,
       });
       dispatched += result.sent;
+      nativeSkipped += result.nativeSkipped;
       if (result.sent > 0 && result.failed === 0) {
         const { error } = await supabase.from("reminder_log").upsert(
           { user_id: userId, kind: "summary", local_date: dateKey },
@@ -336,5 +390,5 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return json({ dispatched, date: today });
+  return json({ dispatched, nativeSkipped, date: today });
 });
