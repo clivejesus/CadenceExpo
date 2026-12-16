@@ -47,6 +47,22 @@ or other user-entered content.
 | `npm run preview` | Serve the production build locally |
 | `npm run lint` | ESLint |
 
+### Cloud mobile builds
+
+GitHub Actions can build the Android APK and iOS Simulator app without a local
+Android Studio or Xcode installation. Push to `main`, or manually start
+**Build Android APK** or **Build iOS Simulator App** from the repository's
+Actions tab. Download the resulting artifact from the completed run; artifacts
+are retained for 7 days.
+
+The Android `kade-android-debug` artifact contains a debug APK that can be
+sideloaded on an Android phone. The iOS `kade-ios-simulator` artifact is only
+for an iOS Simulator and cannot be installed on a physical iPhone. Installing
+on an iPhone requires a signed build, usually distributed through TestFlight.
+That requires Apple Developer Program membership and App Store Connect signing
+credentials stored as GitHub Actions secrets; never commit signing credentials
+to the repository.
+
 ## Environment variables
 
 See `.env.example`. Browser vars are prefixed `VITE_`. Supabase Edge Function
